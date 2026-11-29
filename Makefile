@@ -17,3 +17,6 @@ clean:
 fclean: clean
 
 re: fclean all
+
+run:
+	python -m srcs.main

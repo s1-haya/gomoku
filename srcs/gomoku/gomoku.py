@@ -71,9 +71,11 @@ class Gomoku:
             self.opponent_captured += captured
             total_captured = self.opponent_captured
 
-        if total_captured >= CAPTURE_GOAL or check_line(self.board, player):
+        # if total_captured >= CAPTURE_GOAL or check_line(self.board, opponent):
+        if total_captured >= CAPTURE_GOAL:
             self.winner = player
-        elif check_three_double(self.board, player):
+        # elif check_three_double(self.board, player):
+        elif check_three_double(self.board, player) or check_line(self.board, opponent):
             self.winner = opponent
         else:
             self.current_turn = opponent
