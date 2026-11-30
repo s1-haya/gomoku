@@ -16,7 +16,7 @@ from srcs.check_three_double import check_three_double
 from srcs.update_board import update_board
 from srcs.player.ai import AIPlayer
 from srcs.gomoku.game_state import GameState
-from srcs.gomoku.fake_game_rules import FakeGameRules
+from srcs.gomoku.game_rules import GameRules
 
 
 def can_place_at(board: np.ndarray, row: int, col: int) -> bool:
@@ -49,11 +49,10 @@ def main() -> None:
             "current_turn": STONE_ME,
             "last_move": None,
             "winner": None,
-            "notice": None,
         }
 
     state = reset_game()
-    rules = FakeGameRules()
+    rules = GameRules()
     ai: AIPlayer = AIPlayer(stone=-1, rules=rules, debug=True)
 
     running = True
@@ -85,7 +84,6 @@ def main() -> None:
                         state["board"] = new_board
                         state["my_captured"] += captured
                         state["last_move"] = clicked
-                        state["notice"] = None
 
                         if state["my_captured"] >= CAPTURE_GOAL or check_line(
                             state["board"], STONE_ME
@@ -102,8 +100,6 @@ def main() -> None:
             status_text = "You Win!"
         elif state["winner"] == STONE_OPPONENT:
             status_text = "AI Wins!"
-        elif state["notice"]:
-            status_text = state["notice"]
 
         # 4. Render frame
         renderer.render(
