@@ -38,7 +38,7 @@ class GameRules:
             current_player=stone,
         )
 
-        return not check_three_double(board, stone)
+        return not check_three_double(board, move, stone)
 
     def apply_move(
         self,
