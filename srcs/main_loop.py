@@ -89,8 +89,7 @@ def main() -> None:
                             state["board"], STONE_ME
                         ):
                             state["winner"] = STONE_ME
-                        elif check_three_double(state["board"], STONE_ME):
-                        # elif check_three_double(state["board"], STONE_OPPONENT):
+                        elif check_three_double(state["board"], clicked, STONE_ME):
                             state["winner"] = STONE_OPPONENT
                         else:
                             state["current_turn"] = STONE_OPPONENT
@@ -130,7 +129,7 @@ def main() -> None:
                     state["board"], STONE_OPPONENT
                 ):
                     state["winner"] = STONE_OPPONENT
-                elif check_three_double(state["board"], STONE_OPPONENT):
+                elif check_three_double(state["board"], ai_move, STONE_OPPONENT):
                     state["winner"] = STONE_ME
                 else:
                     state["current_turn"] = STONE_ME

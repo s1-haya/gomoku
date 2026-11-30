@@ -19,7 +19,7 @@ TEST_QUIT_KEYS = (pygame.K_ESCAPE, pygame.K_q)
 if __name__ == "__main__":
     board, my_captured, opponent_captured = load_board_and_captures("test_case.txt")
     draw_board(board, my_captured, opponent_captured)
-    print(check_three_double(board,2))
+    print(check_three_double(board, 2))
     clock = pygame.time.Clock()
     running = True
     is_updated = False
