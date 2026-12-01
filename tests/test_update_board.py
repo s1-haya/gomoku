@@ -1,116 +1,116 @@
-import os
-import sys
+import unittest
+import numpy as np
 
-# srcs ディレクトリをモジュールの検索パスに追加
-current_dir = os.path.dirname(os.path.abspath(__file__))
-srcs_dir = os.path.abspath(os.path.join(current_dir, "../srcs"))
-if srcs_dir not in sys.path:
-    sys.path.append(srcs_dir)
+from srcs.update_board import update_board
 
-import pygame
+class TestUpdateBoard(unittest.TestCase):
+    def setUp(self):
+        self.size = 19
 
-# 分離した board_loader / draw_board と update_board をインポート
-from board_loader import load_board_and_captures
-from draw_board import draw_board
-from update_board import update_board
+    def empty_board(self):
+        return np.zeros((self.size, self.size), dtype=int)
 
-# --- Viewer Constants ---
-FPS = 30
-QUIT_KEYS = (pygame.K_ESCAPE, pygame.K_q)
-DEFAULT_TEST_FILE = os.path.join(current_dir, "test_case.txt")
-DEFAULT_MOVE = (9, 7)
-DEFAULT_PLAYER = 1
+    def test_place_stone_without_capture(self):
+        board = self.empty_board()
+        new_board, captured = update_board(board, (9, 9), current_player=1)
+        self.assertEqual(captured, 0)
+        self.assertEqual(new_board[9, 9], 1)
+        self.assertEqual(board[9, 9], 0)
+
+    def test_single_direction_capture(self):
+        board = self.empty_board()
+        board[9, 10] = -1
+        board[9, 11] = -1
+        board[9, 12] = 1
+
+        new_board, captured = update_board(board, (9, 9), current_player=1)
+        self.assertEqual(captured, 2)
+        self.assertEqual(new_board[9, 9], 1)
+        self.assertEqual(new_board[9, 10], 0)
+        self.assertEqual(new_board[9, 11], 0)
+        self.assertEqual(new_board[9, 12], 1)
+
+    def test_diagonal_capture(self):
+        board = self.empty_board()
+        board[8, 10] = -1
+        board[7, 11] = -1
+        board[6, 12] = 1
+
+        new_board, captured = update_board(board, (9, 9), current_player=1)
+        self.assertEqual(captured, 2)
+        self.assertEqual(new_board[8, 10], 0)
+        self.assertEqual(new_board[7, 11], 0)
+
+    def test_multiple_directions_capture(self):
+        board = self.empty_board()
+        # Right capture
+        board[9, 10:12] = -1
+        board[9, 12] = 1
+        # Down capture
+        board[10:12, 9] = -1
+        board[12, 9] = 1
+
+        new_board, captured = update_board(board, (9, 9), current_player=1)
+        self.assertEqual(captured, 4)
+        self.assertTrue(np.all(new_board[9, 10:12] == 0))
+        self.assertTrue(np.all(new_board[10:12, 9] == 0))
+
+    def test_incomplete_pair_not_captured(self):
+        board = self.empty_board()
+        board[9, 10] = -1
+        board[9, 11] = 1  # only 1 opponent stone before own stone
+
+        new_board, captured = update_board(board, (9, 9), current_player=1)
+        self.assertEqual(captured, 0)
+        self.assertEqual(new_board[9, 10], -1)
+        self.assertEqual(new_board[9, 11], 1)
+
+    def test_unflanked_pair_not_captured(self):
+        board = self.empty_board()
+        board[9, 10] = -1
+        board[9, 11] = -1
+        board[9, 12] = 0
+
+        new_board, captured = update_board(board, (9, 9), current_player=1)
+        self.assertEqual(captured, 0)
+        self.assertEqual(new_board[9, 10], -1)
+        self.assertEqual(new_board[9, 11], -1)
+
+    def test_occupied_cell_rejected(self):
+        board = self.empty_board()
+        board[9, 9] = -1
+
+        new_board, captured = update_board(board, (9, 9), current_player=1)
+        self.assertEqual(captured, 0)
+        self.assertEqual(new_board[9, 9], -1)
+
+    def test_out_of_bounds_rejected(self):
+        board = self.empty_board()
+        new_board, captured = update_board(board, (-1, 5), current_player=1)
+        self.assertEqual(captured, 0)
+        self.assertTrue(np.array_equal(new_board, board))
+
+        new_board2, captured2 = update_board(board, (9, 19), current_player=1)
+        self.assertEqual(captured2, 0)
+        self.assertTrue(np.array_equal(new_board2, board))
+
+    def test_invalid_player_rejected(self):
+        board = self.empty_board()
+        new_board, captured = update_board(board, (9, 9), current_player=2)
+        self.assertEqual(captured, 0)
+        self.assertEqual(new_board[9, 9], 0)
+
+    def test_player_minus_one_capture(self):
+        board = self.empty_board()
+        board[5, 6] = 1
+        board[5, 7] = 1
+        board[5, 8] = -1
+
+        new_board, captured = update_board(board, (5, 5), current_player=-1)
+        self.assertEqual(captured, 2)
+        self.assertEqual(new_board[5, 6], 0)
+        self.assertEqual(new_board[5, 7], 0)
 
 
-# --- 状態切替テスト用ビューアクラス ---
-class BoardUpdateTestViewer:
-    def __init__(self, board_file_path, move, current_player=1):
-        # 1. ファイルから初期ボードと取得石数を読み込む
-        base_board, base_my_captured, base_opp_captured = load_board_and_captures(
-            board_file_path
-        )
-
-        self.old_board = base_board
-        self.old_my_captured = base_my_captured
-        self.old_opponent_captured = base_opp_captured
-
-        self.move = move
-        self.current_player = current_player
-
-        # 2. update_board を呼び出して更新後のボードと新規取得数を計算
-        self.new_board, newly_captured = update_board(
-            self.old_board, self.move, self.current_player
-        )
-
-        if self.current_player == 1:
-            self.new_my_captured = self.old_my_captured + newly_captured
-            self.new_opponent_captured = self.old_opponent_captured
-        else:
-            self.new_my_captured = self.old_my_captured
-            self.new_opponent_captured = self.old_opponent_captured + newly_captured
-
-        self.is_updated_view = False
-
-    def draw(self):
-        if self.is_updated_view:
-            draw_board(
-                self.new_board,
-                self.new_my_captured,
-                self.new_opponent_captured,
-            )
-        else:
-            draw_board(
-                self.old_board,
-                self.old_my_captured,
-                self.old_opponent_captured,
-            )
-
-    def toggle_view(self):
-        self.is_updated_view = not self.is_updated_view
-        state_label = "NEW (更新後)" if self.is_updated_view else "OLD (更新前)"
-        print(f"状態切り替え -> {state_label}")
-
-    def run(self):
-        clock = pygame.time.Clock()
-        running = True
-
-        print("\n--- 操作方法 ---")
-        print("[SPACE キー] または [画面クリック]: 更新前(OLD) と 更新後(NEW) を切り替え")
-        print("[ESC / Q キー]           : 終了\n")
-
-        self.draw()
-
-        while running:
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    running = False
-                elif event.type == pygame.KEYDOWN:
-                    if event.key in QUIT_KEYS:
-                        running = False
-                    elif event.key == pygame.K_SPACE:
-                        self.toggle_view()
-                        self.draw()
-                elif event.type == pygame.MOUSEBUTTONDOWN:
-                    if event.button == 1:
-                        self.toggle_view()
-                        self.draw()
-
-            clock.tick(FPS)
-
-        pygame.quit()
-        sys.exit()
-
-
-# --- 実行メイン ---
 if __name__ == "__main__":
-    target_file = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_TEST_FILE
-
-    try:
-        tester = BoardUpdateTestViewer(
-            board_file_path=target_file,
-            move=DEFAULT_MOVE,
-            current_player=DEFAULT_PLAYER,
-        )
-        tester.run()
-    except FileNotFoundError:
-        print(f"'{target_file}' が見つかりませんでした。ファイルの配置を確認してください。")
+    unittest.main()
