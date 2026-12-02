@@ -10,10 +10,13 @@ install:
 	$(PYTHON) -m pip install -r requirements.txt
 
 test:
-	$(PYTHON) -m unittest discover -s tests -p "test_*.py" -v
+	$(PYTHON) -m unittest discover -s tests -v
 
 clean:
 
 fclean: clean
 
 re: fclean all
+
+run:
+	python -m srcs.main

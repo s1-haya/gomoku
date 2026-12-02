@@ -13,6 +13,7 @@ EMPTY_CELL = 0
 class GameRules:
     """Manage move validation, captures and winning conditions."""
 
+
     def is_legal_move(
         self,
         state: GameState,
@@ -79,9 +80,6 @@ class GameRules:
 
         if white_captured >= CAPTURE_GOAL:
             return -1
-
-        if check_line(state.board, 1):
-            return 1
 
         if check_line(state.board, -1):
             return -1
