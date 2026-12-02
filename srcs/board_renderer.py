@@ -2,13 +2,19 @@ import sys
 import numpy as np
 import pygame
 
+from srcs.constants import (
+    GRID_SIZE,
+    BLACK,
+    WHITE,
+    EMPTY_CELL,
+    CAPTURE_GOAL,
+)
+
 # --- Board & Layout Constants ---
-GRID_SIZE = 19
 CELL_SIZE = 40
 MARGIN = 40
 BOARD_TOP_OFFSET = 45
 EXTRA_HEIGHT = 70
-CAPTURE_GOAL = 10
 
 ICON_RADIUS = 10
 MY_ICON_POS = (MARGIN + 20, 40)
@@ -22,11 +28,7 @@ HOVER_ALPHA = 110
 LINE_WIDTH = 1
 FONT_SIZE = 28
 FPS = 30
-WINDOW_TITLE = "19x19 Board Viewer"
-
-EMPTY_CELL = 0
-STONE_ME = 1
-STONE_OPPONENT = -1
+WINDOW_TITLE = f"{GRID_SIZE}x{GRID_SIZE} Board Viewer"
 
 STAR_POINTS = (
     (3, 3), (3, 9), (3, 15),
@@ -129,13 +131,13 @@ class BoardRenderer:
                     continue
 
                 cx, cy = self.grid_to_pixel(r, c)
-                if val == STONE_ME:
+                if val == BLACK:
                     pygame.draw.circle(self.screen, COLOR_ME, (cx, cy), self.stone_radius)
-                elif val == STONE_OPPONENT:
+                elif val == WHITE:
                     pygame.draw.circle(self.screen, COLOR_OPPONENT, (cx, cy), self.stone_radius)
                     pygame.draw.circle(self.screen, COLOR_LINE, (cx, cy), self.stone_radius, LINE_WIDTH)
 
-    def draw_hover(self, hover_pos: tuple[int, int] | None, stone_type: int = STONE_ME) -> None:
+    def draw_hover(self, hover_pos: tuple[int, int] | None, stone_type: int = BLACK) -> None:
         """Draw a semi-transparent stone preview at the hovered grid intersection."""
         if hover_pos is None:
             return
@@ -149,10 +151,10 @@ class BoardRenderer:
         hover_surf = pygame.Surface((size, size), pygame.SRCALPHA)
         center = size // 2
 
-        base_color = COLOR_ME if stone_type == STONE_ME else COLOR_OPPONENT
+        base_color = COLOR_ME if stone_type == BLACK else COLOR_OPPONENT
         rgba = (*base_color, HOVER_ALPHA)
         pygame.draw.circle(hover_surf, rgba, (center, center), self.stone_radius)
-        if stone_type == STONE_OPPONENT:
+        if stone_type == WHITE:
             pygame.draw.circle(hover_surf, (*COLOR_LINE, HOVER_ALPHA), (center, center), self.stone_radius, LINE_WIDTH)
 
         self.screen.blit(hover_surf, (cx - center, cy - center))
@@ -191,7 +193,7 @@ class BoardRenderer:
         my_captured: int,
         opponent_captured: int,
         hover_pos: tuple[int, int] | None = None,
-        hover_stone: int = STONE_ME,
+        hover_stone: int = BLACK,
         last_move: tuple[int, int] | None = None,
         status_text: str | None = None,
     ) -> None:
@@ -211,9 +213,9 @@ def test_loop() -> None:
     clock = pygame.time.Clock()
 
     board = np.zeros((GRID_SIZE, GRID_SIZE), dtype=int)
-    board[3, 3] = STONE_ME
-    board[3, 15] = STONE_OPPONENT
-    board[9, 9] = STONE_ME
+    board[3, 3] = BLACK
+    board[3, 15] = WHITE
+    board[9, 9] = BLACK
 
     my_captured = 3
     opponent_captured = 2
@@ -246,7 +248,7 @@ def test_loop() -> None:
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 clicked = renderer.pixel_to_grid(*event.pos)
                 if clicked is not None and board[clicked] == EMPTY_CELL:
-                    board[clicked] = STONE_ME
+                    board[clicked] = BLACK
                     last_move = clicked
 
         renderer.render(
@@ -254,7 +256,7 @@ def test_loop() -> None:
             my_captured=my_captured,
             opponent_captured=opponent_captured,
             hover_pos=hover_pos,
-            hover_stone=STONE_ME,
+            hover_stone=BLACK,
             last_move=last_move,
             status_text=status_text,
         )

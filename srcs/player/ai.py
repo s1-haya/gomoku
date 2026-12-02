@@ -11,7 +11,10 @@ from srcs.gomoku.game_state import GameState
 from srcs.evaluation.base import Evaluator
 from srcs.evaluation.heuristic import HeuristicEvaluator
 from srcs.search_debugger import SearchDebugger
-
+from srcs.constants import (
+    BLACK,
+    WHITE,
+)
 
 class AIPlayer(Player):
     """Select Gomoku moves using Minimax with alpha-beta pruning.
@@ -32,14 +35,14 @@ class AIPlayer(Player):
         evaluator: Evaluator | None = None,
         *,
         rules=None,
-        stone: int = 1,
+        stone: int = BLACK,
         depth: int = 2,
         debug: bool = False,
     ):
         super().__init__()
 
-        if stone not in (-1, 1):
-            raise ValueError("stone must be 1 or -1")
+        if stone not in (BLACK, WHITE):
+            raise ValueError("stone must be BLACK or WHITE")
         if depth < 1:
             raise ValueError("depth must be at least 1")
 

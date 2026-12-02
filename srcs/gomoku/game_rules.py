@@ -5,9 +5,9 @@ from srcs.check_line import check_line
 from srcs.check_three_double import check_three_double
 from srcs.update_board import update_board
 from dataclasses import replace
-from srcs.board_renderer import (
-    STONE_ME,
-    STONE_OPPONENT,
+from srcs.constants import (
+    BLACK,
+    WHITE,
 )
 
 CAPTURE_GOAL = 10
@@ -29,7 +29,7 @@ class GameRules:
         rows, cols = state.board.shape
 
         if not (
-            stone in (1, STONE_OPPONENT)
+            stone in (1, WHITE)
             and 0 <= row < rows
             and 0 <= col < cols
             and state.board[row, col] == EMPTY_CELL
@@ -91,16 +91,16 @@ class GameRules:
         black_captured, white_captured = state.captures
 
         if black_captured >= CAPTURE_GOAL:
-            return STONE_ME
+            return BLACK
 
         if white_captured >= CAPTURE_GOAL:
-            return STONE_OPPONENT
+            return WHITE
 
-        if check_line(state.board, STONE_ME):
-            return STONE_ME
+        if check_line(state.board, BLACK):
+            return BLACK
 
-        if check_line(state.board, STONE_OPPONENT):
-            return STONE_OPPONENT
+        if check_line(state.board, WHITE):
+            return WHITE
 
         return None
 

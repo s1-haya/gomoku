@@ -2,13 +2,15 @@ import sys
 import numpy as np
 import pygame
 
-from srcs.board_renderer import (
-    CAPTURE_GOAL,
-    EMPTY_CELL,
-    FPS,
+from srcs.constants import (
     GRID_SIZE,
-    STONE_ME,
-    STONE_OPPONENT,
+    BLACK,
+    WHITE,
+    EMPTY_CELL,
+    CAPTURE_GOAL,
+)
+from srcs.board_renderer import (
+    FPS,
     BoardRenderer,
 )
 from srcs.check_line import check_line
@@ -24,7 +26,7 @@ class Gomoku:
         self.renderer = BoardRenderer()
         self.clock = pygame.time.Clock()
         self.rules = GameRules()
-        self.ai = AIPlayer(stone=STONE_OPPONENT, depth=2, rules=self.rules, debug=True)
+        self.ai = AIPlayer(stone=WHITE, depth=2, rules=self.rules, debug=True)
 
     def _reset_game(self) -> None:
         """Reset all game state fields to their initial values."""
@@ -36,11 +38,11 @@ class Gomoku:
 
     @property
     def is_my_turn(self) -> bool:
-        return (not self.is_game_over) and (self.game_state.current_turn == STONE_ME)
+        return (not self.is_game_over) and (self.game_state.current_turn == BLACK)
 
     @property
     def is_ai_turn(self) -> bool:
-        return (not self.is_game_over) and (self.game_state.current_turn == STONE_OPPONENT)
+        return (not self.is_game_over) and (self.game_state.current_turn == WHITE)
 
     def can_place_at(self, row: int, col: int) -> bool:
         """Check bounds and whether the target cell is empty."""
@@ -73,14 +75,14 @@ class Gomoku:
             ):
                 clicked = self.renderer.pixel_to_grid(*event.pos)
                 if clicked is not None and self.can_place_at(*clicked):
-                    self.game_state = self.rules.apply_move(self.game_state, clicked, STONE_ME)
+                    self.game_state = self.rules.apply_move(self.game_state, clicked, BLACK)
         return True
 
     def _get_status_text(self) -> str | None:
         """Return the banner text corresponding to the current winner, if any."""
-        if self.game_state.winner == STONE_ME:
+        if self.game_state.winner == BLACK:
             return "You Win!"
-        if self.game_state.winner == STONE_OPPONENT:
+        if self.game_state.winner == WHITE:
             return "AI Wins!"
         return None
 
@@ -91,7 +93,7 @@ class Gomoku:
             my_captured=self.game_state.captures[0],
             opponent_captured=self.game_state.captures[1],
             hover_pos=hover_pos,
-            hover_stone=STONE_ME,
+            hover_stone=BLACK,
             last_move=self.game_state.last_move,
             status_text=self._get_status_text(),
         )
@@ -103,9 +105,9 @@ class Gomoku:
 
         ai_move = self.ai.get_move(self.game_state)
         if ai_move is not None:
-            self.game_state = self.rules.apply_move(self.game_state, ai_move, STONE_OPPONENT)
+            self.game_state = self.rules.apply_move(self.game_state, ai_move, WHITE)
         else:
-            self.game_state = self.game_state._replace(winner=STONE_ME)
+            self.game_state = self.game_state._replace(winner=BLACK)
 
     def main(self) -> None:
         running = True
