@@ -4,7 +4,10 @@ from srcs.gomoku.game_state import GameState
 from srcs.check_line import check_line
 from srcs.check_three_double import check_three_double
 from srcs.update_board import update_board
-
+from srcs.board_renderer import (
+    STONE_ME,
+    STONE_OPPONENT,
+)
 
 CAPTURE_GOAL = 10
 EMPTY_CELL = 0
@@ -25,7 +28,7 @@ class GameRules:
         rows, cols = state.board.shape
 
         if not (
-            stone in (1, -1)
+            stone in (1, STONE_OPPONENT)
             and 0 <= row < rows
             and 0 <= col < cols
             and state.board[row, col] == EMPTY_CELL
@@ -76,13 +79,16 @@ class GameRules:
         black_captured, white_captured = state.captures
 
         if black_captured >= CAPTURE_GOAL:
-            return 1
+            return STONE_ME
 
         if white_captured >= CAPTURE_GOAL:
-            return -1
+            return STONE_OPPONENT
 
-        if check_line(state.board, -1):
-            return -1
+        if check_line(state.board, STONE_ME):
+            return STONE_ME
+
+        if check_line(state.board, STONE_OPPONENT):
+            return STONE_OPPONENT
 
         return None
 
