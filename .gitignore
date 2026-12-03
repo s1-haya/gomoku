@@ -16,3 +16,7 @@ venv/
 
 # history for max
 .history/
+
+# logs
+logs/*.log
+graphs/*.png

@@ -1,2 +1,7 @@
 numpy
 pygame
+
+
+# visualization library for debug
+matplotlib
+snakeviz
