@@ -24,3 +24,24 @@ class GameState:
             ),
             captures=(0, 0),
         )
+
+from dataclasses import dataclass
+
+# from srcs.gomoku.bit_board import BitBoard
+
+
+# @dataclass(frozen=True, slots=True)
+# class GameState:
+#     board: BitBoard
+#     captures: tuple[int, int]
+#     current_turn: int = 1
+#     last_move: tuple[int, int] | None = None
+#     pending_winner: int | None = None
+#     winner: int | None = None
+
+#     @classmethod
+#     def initial(cls) -> "GameState":
+#         return cls(
+#             board=BitBoard.empty(),
+#             captures=(0, 0),
+#         )
