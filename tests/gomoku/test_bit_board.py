@@ -3,7 +3,7 @@ import unittest
 from dataclasses import FrozenInstanceError
 
 from srcs.constants import GRID_SIZE
-from srcs.gomoku.bit_board import BitBoard, DirectionBits
+from srcs.game.bit_wise.bit_board import BitBoard, DirectionBits
 
 
 class TestDirectionBits(unittest.TestCase):

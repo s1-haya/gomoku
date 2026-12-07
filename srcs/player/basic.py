@@ -1,14 +1,11 @@
 from abc import ABC, abstractmethod
-from srcs.gomoku.game_state import GameState
+from srcs.game.base_state import GameStateT
+from typing import Generic
 
 
-class Player(ABC):
-    def __init__(self):
-        self._captured_stones: int = 0
-        self._is_five: bool = False
-
+class Player(Generic[GameStateT], ABC):
     @abstractmethod
-    def get_move(self, game_state: GameState) -> tuple[int, int]:
+    def get_move(self, game_state: GameStateT) -> tuple[int, int]:
         """
         Select a position for the player's next move.
 

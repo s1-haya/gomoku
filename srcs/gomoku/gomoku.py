@@ -17,20 +17,20 @@ from srcs.check_line import check_line
 from srcs.check_three_double import check_three_double
 from srcs.update_board import update_board
 from srcs.player.ai import AIPlayer
-from srcs.gomoku.game_state import GameState
-from srcs.gomoku.game_rules import GameRules
+from srcs.game.array_board.state import ArrayBoardGameState
+from srcs.game.array_board.rule import ArrayBoardGameRule
 
 
 class Gomoku:
     def __init__(self) -> None:
         self.renderer = BoardRenderer()
         self.clock = pygame.time.Clock()
-        self.rules = GameRules()
+        self.rules = ArrayBoardGameRule()
         self.ai = AIPlayer(stone=WHITE, depth=2, rules=self.rules, debug=True)
 
     def _reset_game(self) -> None:
         """Reset all game state fields to their initial values."""
-        self.game_state = GameState.initial()
+        self.game_state = ArrayBoardGameState.initial()
 
     @property
     def is_game_over(self) -> bool:
@@ -66,7 +66,10 @@ class Gomoku:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return False
-            if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_q):
+            if event.type == pygame.KEYDOWN and event.key in (
+                pygame.K_ESCAPE,
+                pygame.K_q,
+            ):
                 return False
             if (
                 event.type == pygame.MOUSEBUTTONDOWN
@@ -75,7 +78,9 @@ class Gomoku:
             ):
                 clicked = self.renderer.pixel_to_grid(*event.pos)
                 if clicked is not None and self.can_place_at(*clicked):
-                    self.game_state = self.rules.apply_move(self.game_state, clicked, BLACK)
+                    self.game_state = self.rules.apply_move(
+                        self.game_state, clicked, BLACK
+                    )
         return True
 
     def _get_status_text(self) -> str | None:

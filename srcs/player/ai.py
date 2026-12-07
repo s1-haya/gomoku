@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from math import inf
@@ -7,7 +6,8 @@ from time import perf_counter
 import numpy as np
 
 from srcs.player.basic import Player
-from srcs.gomoku.game_state import GameState
+from srcs.game.base_rule import GameRule
+from srcs.game.base_state import GameStateT
 from srcs.evaluation.base import Evaluator
 from srcs.evaluation.heuristic import HeuristicEvaluator
 from srcs.search_debugger import SearchDebugger
@@ -16,7 +16,7 @@ from srcs.constants import (
     WHITE,
 )
 
-class AIPlayer(Player):
+class AIPlayer(Player[GameStateT]):
     """Select Gomoku moves using Minimax with alpha-beta pruning.
 
     The AI searches possible future game states by alternating
@@ -30,11 +30,12 @@ class AIPlayer(Player):
     The current board evaluation is a simple heuristic intended
     for initial testing and benchmarking, not competitive play.
     """
+
     def __init__(
         self,
-        evaluator: Evaluator | None = None,
+        evaluator: Evaluator[GameStateT] | None = None,
         *,
-        rules=None,
+        rules: GameRule[GameStateT] | None = None,
         stone: int = BLACK,
         depth: int = 2,
         debug: bool = False,
@@ -46,16 +47,13 @@ class AIPlayer(Player):
         if depth < 1:
             raise ValueError("depth must be at least 1")
 
-        self._evaluator = (
-            evaluator if evaluator is not None
-            else HeuristicEvaluator()
-        )
+        self._evaluator = evaluator if evaluator is not None else HeuristicEvaluator()
         self._rules = rules
         self._stone = stone
         self._depth = depth
         self._debugger = SearchDebugger() if debug else None
 
-    def get_move(self, game_state: GameState) -> tuple[int, int]:
+    def get_move(self, game_state: GameStateT) -> tuple[int, int]:
         """Select the highest-scoring legal move using Minimax.
 
         Generate nearby candidate moves, filter out illegal moves,
@@ -79,7 +77,7 @@ class AIPlayer(Player):
                 candidate moves are available.
         """
         if self._rules is None:
-            raise ValueError("GameRules must be provided")
+            raise ValueError("GameRule must be provided")
 
         if self._debugger is not None:
             self._debugger.start()
@@ -87,18 +85,15 @@ class AIPlayer(Player):
         try:
             candidates = self._generate_candidates(game_state)
             candidates = [
-                move for move in candidates
-                if self._rules.is_legal_move(
-                    game_state, move, self._stone
-                )
+                move
+                for move in candidates
+                if self._rules.is_legal_move(game_state, move, self._stone)
             ]
 
             if not candidates:
                 raise ValueError("No legal candidate moves")
 
-            candidates = self._order_candidates(
-                game_state, candidates, self._stone
-            )
+            candidates = self._order_candidates(game_state, candidates, self._stone)
 
             best_move = candidates[0]
             best_score = -inf
@@ -106,9 +101,7 @@ class AIPlayer(Player):
             beta = inf
 
             for move in candidates:
-                next_state = self._rules.apply_move(
-                    game_state, move, self._stone
-                )
+                next_state = self._rules.apply_move(game_state, move, self._stone)
 
                 score = self._minimax(
                     next_state,
@@ -125,9 +118,7 @@ class AIPlayer(Player):
                 alpha = max(alpha, best_score)
 
             if self._debugger is not None:
-                self._debugger.record_result(
-                    best_score, self._depth
-                )
+                self._debugger.record_result(best_score, self._depth)
 
             return best_move
 
@@ -138,7 +129,7 @@ class AIPlayer(Player):
 
     def _generate_candidates(
         self,
-        game_state: GameState,
+        game_state: GameStateT,
         radius: int = 2,
     ) -> list[tuple[int, int]]:
         """Generate empty positions near existing stones.
@@ -161,7 +152,7 @@ class AIPlayer(Player):
 
         Note:
             This method does not check game-specific move restrictions.
-            Legal moves must be filtered separately using GameRules.
+            Legal moves must be filtered separately using GameRule.
         """
         board = game_state.board
         rows, cols = board.shape
@@ -191,7 +182,7 @@ class AIPlayer(Player):
 
     def _order_candidates(
         self,
-        game_state: GameState,
+        game_state: GameStateT,
         candidates: list[tuple[int, int]],
         stone: int,
     ) -> list[tuple[int, int]]:
@@ -226,7 +217,7 @@ class AIPlayer(Player):
             reverse=True,
         )
 
-    def _evaluate(self, game_state: GameState) -> float:
+    def _evaluate(self, game_state: GameStateT) -> float:
         """Estimate the board's advantage from the AI's perspective.
 
         Generate nearby candidate moves and find the highest heuristic
@@ -251,13 +242,11 @@ class AIPlayer(Player):
             It does not directly evaluate winning patterns, captures,
             or immediate threats.
         """
-        return self._evaluator.score_board(
-            game_state, self._stone
-        )
+        return self._evaluator.score_board(game_state, self._stone)
 
     def _minimax(
         self,
-        game_state: GameState,
+        game_state: GameStateT,
         depth: int,
         maximizing: bool,
         alpha: float,
@@ -320,14 +309,11 @@ class AIPlayer(Player):
 
         candidates = self._generate_candidates(game_state)
         candidates = [
-            move for move in candidates
-            if self._rules.is_legal_move(
-                game_state, move, stone
-            )
+            move
+            for move in candidates
+            if self._rules.is_legal_move(game_state, move, stone)
         ]
-        candidates = self._order_candidates(
-            game_state, candidates, stone
-        )
+        candidates = self._order_candidates(game_state, candidates, stone)
 
         if not candidates:
             return self._evaluate(game_state)
@@ -336,9 +322,7 @@ class AIPlayer(Player):
             best_score = -inf
 
             for move in candidates:
-                next_state = self._rules.apply_move(
-                    game_state, move, stone
-                )
+                next_state = self._rules.apply_move(game_state, move, stone)
 
                 score = self._minimax(
                     next_state,
@@ -362,9 +346,7 @@ class AIPlayer(Player):
             best_score = inf
 
             for move in candidates:
-                next_state = self._rules.apply_move(
-                    game_state, move, stone
-                )
+                next_state = self._rules.apply_move(game_state, move, stone)
 
                 score = self._minimax(
                     next_state,

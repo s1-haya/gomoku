@@ -16,14 +16,13 @@ from srcs.check_three_double import check_three_double
 from srcs.update_board import update_board
 from srcs.player.ai import AIPlayer
 from srcs.gomoku.game_state import GameState
-from srcs.gomoku.fake_game_rules import FakeGameRules
+from srcs.gomoku.fake_game_rules import FakeGameRule
+
 
 def can_place_at(board: np.ndarray, row: int, col: int) -> bool:
     """Check only bounds and whether the cell is empty."""
     return (
-        0 <= row < GRID_SIZE
-        and 0 <= col < GRID_SIZE
-        and board[row, col] == EMPTY_CELL
+        0 <= row < GRID_SIZE and 0 <= col < GRID_SIZE and board[row, col] == EMPTY_CELL
     )
 
 
@@ -52,7 +51,7 @@ def main() -> None:
         }
 
     state = reset_game()
-    rules = FakeGameRules()
+    rules = FakeGameRule()
     ai: AIPlayer = AIPlayer(rules=rules)
 
     running = True
@@ -91,7 +90,7 @@ def main() -> None:
                         ):
                             state["winner"] = STONE_ME
                         elif check_three_double(state["board"], STONE_ME):
-                        # elif check_three_double(state["board"], STONE_OPPONENT):
+                            # elif check_three_double(state["board"], STONE_OPPONENT):
                             state["winner"] = STONE_OPPONENT
                         else:
                             state["current_turn"] = STONE_OPPONENT
@@ -118,7 +117,9 @@ def main() -> None:
 
         # 5. AI move after rendering
         if (not game_over) and (state["current_turn"] == STONE_OPPONENT):
-            game_state = GameState(state["board"], (state["opponent_captured"], state["my_captured"]))
+            game_state = GameState(
+                state["board"], (state["opponent_captured"], state["my_captured"])
+            )
             ai_move = ai.get_move(game_state)
             # ai_move = dummy_ai_move(state["board"])
             if ai_move is not None:

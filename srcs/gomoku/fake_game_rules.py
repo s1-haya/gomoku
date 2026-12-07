@@ -1,15 +1,14 @@
-
 import numpy as np
 
 from srcs.gomoku.game_state import GameState
 
 
-class FakeGameRules:
+class FakeGameRule:
     """Provide simplified Gomoku rules for testing Minimax.
 
     This class simulates basic stone placement without implementing
     the complete Gomoku rules. It allows AIPlayer to explore
-    hypothetical game states independently of the actual GameRules.
+    hypothetical game states independently of the actual GameRule.
 
     Supported:
         - Validate moves within the board boundaries.
@@ -98,7 +97,7 @@ class FakeGameRules:
         state: GameState,
     ) -> int | None:
         """Detect five or more consecutive stones.
-        
+
         This simplified implementation does not consider captures
         or capture-based exceptions to winning conditions.
 
@@ -125,16 +124,10 @@ class FakeGameRules:
                 end_row = row + dr * 4
                 end_col = col + dc * 4
 
-                if not (
-                    0 <= end_row < rows
-                    and 0 <= end_col < cols
-                ):
+                if not (0 <= end_row < rows and 0 <= end_col < cols):
                     continue
 
-                if all(
-                    board[row + dr * i, col + dc * i] == stone
-                    for i in range(1, 5)
-                ):
+                if all(board[row + dr * i, col + dc * i] == stone for i in range(1, 5)):
                     print(
                         f"[WINNER] stone={stone}, "
                         f"start=({row}, {col}), "
@@ -161,7 +154,4 @@ class FakeGameRules:
             True if every intersection is occupied,
             otherwise False.
         """
-        return (
-            self.get_winner(state) is not None
-            or not np.any(state.board == 0)
-        )
+        return self.get_winner(state) is not None or not np.any(state.board == 0)

@@ -60,16 +60,12 @@ def _find_free_threes(
     groups = set()
 
     for start in range(len(line) - PATTERN_LENGTH + 1):
-        pattern = line[start:start + PATTERN_LENGTH]
+        pattern = line[start : start + PATTERN_LENGTH]
 
         if pattern not in FREE_THREE_PATTERNS:
             continue
 
-        positions = tuple(
-            start + i
-            for i, cell in enumerate(pattern)
-            if cell == 1
-        )
+        positions = tuple(start + i for i, cell in enumerate(pattern) if cell == 1)
 
         if center in positions:
             groups.add(positions)
@@ -85,14 +81,12 @@ def check_three_double(
     """Check whether the placed stone introduces a double three.
 
     The board must already contain the newly placed stone.
-    Capture-related exceptions are handled by GameRules.
+    Capture-related exceptions are handled by GameRule.
     """
     count = 0
 
     for dr, dc in DIRECTIONS:
-        line = _extract_local_line(
-            board, move, player, dr, dc
-        )
+        line = _extract_local_line(board, move, player, dr, dc)
 
         groups = _find_free_threes(line)
         count += len(groups)

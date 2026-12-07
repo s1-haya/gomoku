@@ -1,47 +1,51 @@
 from dataclasses import dataclass
-import numpy as np
-from srcs.constants import (
-    BLACK,
-    GRID_SIZE,
-)
+from typing import Protocol, TypeVar
 
-@dataclass(frozen=True)
-class GameState:
+import numpy as np
+
+from srcs.constants import BLACK, GRID_SIZE
+from srcs.gomoku.bit_board import BitBoard
+
+
+
+
+
+@dataclass(frozen=True, eq=False)
+class ArrayBoardGameState:
+    """Represent a game state using a NumPy array."""
+
     board: np.ndarray
-    captures: tuple[int, int]
+    captures: tuple[int, int] = (0, 0)
     current_turn: int = BLACK
     last_move: tuple[int, int] | None = None
     pending_winner: int | None = None
     winner: int | None = None
 
     @classmethod
-    def initial(cls) -> "GameState":
+    def initial(cls) -> "ArrayBoardGameState":
         """Create an initial game state."""
         return cls(
             board=np.zeros(
                 (GRID_SIZE, GRID_SIZE),
                 dtype=int,
             ),
-            captures=(0, 0),
         )
 
-from dataclasses import dataclass
 
-# from srcs.gomoku.bit_board import BitBoard
+@dataclass(frozen=True)
+class BitBoardGameState:
+    """Represent a game state using a directional bitboard."""
 
+    board: BitBoard
+    captures: tuple[int, int] = (0, 0)
+    current_turn: int = BLACK
+    last_move: tuple[int, int] | None = None
+    pending_winner: int | None = None
+    winner: int | None = None
 
-# @dataclass(frozen=True, slots=True)
-# class GameState:
-#     board: BitBoard
-#     captures: tuple[int, int]
-#     current_turn: int = 1
-#     last_move: tuple[int, int] | None = None
-#     pending_winner: int | None = None
-#     winner: int | None = None
-
-#     @classmethod
-#     def initial(cls) -> "GameState":
-#         return cls(
-#             board=BitBoard.empty(),
-#             captures=(0, 0),
-#         )
+    @classmethod
+    def initial(cls) -> "BitBoardGameState":
+        """Create an initial game state."""
+        return cls(
+            board=BitBoard.empty(),
+        )
