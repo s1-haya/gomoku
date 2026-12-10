@@ -1,7 +1,6 @@
 import sys
-import numpy as np
 import pygame
-
+from dataclasses import replace
 from srcs.constants import (
     GRID_SIZE,
     BLACK,
@@ -12,7 +11,6 @@ from srcs.board_renderer import (
     FPS,
     BoardRenderer,
 )
-
 from srcs.player.ai import AIPlayer
 from srcs.game.array_board.state import ArrayBoardGameState
 from srcs.game.array_board.rule import ArrayBoardGameRule
@@ -69,21 +67,41 @@ class Gomoku:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return False
+
             if event.type == pygame.KEYDOWN and event.key in (
                 pygame.K_ESCAPE,
                 pygame.K_q,
             ):
                 return False
+
             if (
                 event.type == pygame.MOUSEBUTTONDOWN
                 and event.button == 1
                 and self.is_my_turn
+                and self.game_state.winner is None
             ):
                 clicked = self.renderer.pixel_to_grid(*event.pos)
-                if clicked is not None and self.can_place_at(*clicked):
-                    self.game_state = self.rules.apply_move(
-                        self.game_state, clicked, BLACK
+
+                if clicked is None:
+                    continue
+
+                if not self.can_place_at(*clicked):
+                    continue
+
+                next_state = self.rules.try_apply_move(
+                    self.game_state, clicked, BLACK
+                )
+
+                if next_state is None:
+                    self.game_state = replace(
+                        self.game_state,
+                        winner=-self.game_state.current_turn,
+                        last_move=clicked,
+                        pending_winner=None,
                     )
+                else:
+                    self.game_state = next_state
+
         return True
 
     def _get_status_text(self) -> str | None:

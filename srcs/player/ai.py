@@ -141,59 +141,6 @@ class AIPlayer(Player[GameStateT]):
                 self._debugger.finish()
                 self._debugger.print_stats()
 
-    # def _generate_candidates(
-    #     self,
-    #     game_state: GameStateT,
-    #     radius: int = 2,
-    # ) -> list[tuple[int, int]]:
-    #     """Generate empty positions near existing stones.
-
-    #     Search within a square neighborhood around every occupied
-    #     intersection, including stones belonging to both players.
-
-    #     Duplicate positions and occupied intersections are excluded.
-    #     Candidates are returned in sorted order for deterministic
-    #     behavior.
-
-    #     Args:
-    #         game_state: Current game state.
-    #         radius: Maximum row and column distance from each stone.
-    #             Defaults to 2.
-
-    #     Returns:
-    #         A sorted list of unique empty positions as (row, column).
-    #         Returns the board center if the board is empty.
-
-    #     Note:
-    #         This method does not check game-specific move restrictions.
-    #         Legal moves must be filtered separately using GameRules.
-    #     """
-    #     board = game_state.board
-    #     rows, cols = board.shape
-
-    #     stones = np.argwhere(board != 0)
-
-    #     if len(stones) == 0:
-    #         return [(rows // 2, cols // 2)]
-
-    #     candidates = set()
-
-    #     for row, col in stones:
-    #         for dr in range(-radius, radius + 1):
-    #             for dc in range(-radius, radius + 1):
-    #                 r = int(row + dr)
-    #                 c = int(col + dc)
-
-    #                 if not (0 <= r < rows and 0 <= c < cols):
-    #                     continue
-
-    #                 if game_state.stone_at(r, c) != EMPTY_CELL:
-    #                     continue
-
-    #                 candidates.add((r, c))
-
-    #     return sorted(candidates)
-
     def _order_candidates(
         self,
         game_state: GameStateT,
@@ -324,12 +271,6 @@ class AIPlayer(Player[GameStateT]):
         stone = self._stone if maximizing else -self._stone
 
         candidates = self._candidate_generator.generate(game_state)
-        candidates = [
-            move for move in candidates
-            if self._rules.is_legal_move(
-                game_state, move, stone
-            )
-        ]
         candidates = self._order_candidates(
             game_state, candidates, stone
         )
@@ -337,13 +278,19 @@ class AIPlayer(Player[GameStateT]):
         if not candidates:
             return self._evaluate(game_state)
 
+        has_legal_move = False
         if maximizing:
             best_score = -inf
 
             for move in candidates:
-                next_state = self._rules.apply_move(
+                next_state = self._rules.try_apply_move(
                     game_state, move, stone
                 )
+
+                if next_state is None:
+                    continue
+
+                has_legal_move = True
 
                 score = self._minimax(
                     next_state,
@@ -367,9 +314,14 @@ class AIPlayer(Player[GameStateT]):
             best_score = inf
 
             for move in candidates:
-                next_state = self._rules.apply_move(
+                next_state = self._rules.try_apply_move(
                     game_state, move, stone
                 )
+
+                if next_state is None:
+                    continue
+
+                has_legal_move = True
 
                 score = self._minimax(
                     next_state,
@@ -386,5 +338,6 @@ class AIPlayer(Player[GameStateT]):
                     if self._debugger is not None:
                         self._debugger.record_pruning()
                     break
-
+            if not has_legal_move:
+                return self._evaluate(game_state)
             return best_score

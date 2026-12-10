@@ -41,43 +41,12 @@ class BitBoardGameRule(GameRule[BitBoardGameState]):
         stone: int,
     ) -> BitBoardGameState:
         """Return a new game state after applying a legal move."""
-
-        if state.winner is not None:
-            raise ValueError("The game has already ended")
-
-        if stone != state.current_turn:
-            raise ValueError("Invalid turn")
-
-        result = update_bit_board(
-            state.board,
-            move,
-            stone,
-        )
+        result = self.try_apply_move(state, move, stone)
 
         if result is None:
             raise ValueError(f"Illegal move: {move}")
 
-        board, captured = result
-
-        black_captured, white_captured = state.captures
-
-        if stone == BLACK:
-            black_captured += captured
-        else:
-            white_captured += captured
-
-        next_state = replace(
-            state,
-            board=board,
-            captures=(black_captured, white_captured),
-            current_turn=-stone,
-            last_move=move,
-        )
-
-        return self._resolve_game_state(
-            next_state,
-            stone,
-        )
+        return result
 
     def get_winner(
         self,
@@ -97,6 +66,43 @@ class BitBoardGameRule(GameRule[BitBoardGameState]):
             state.winner is not None
             or is_full(state.board)
         )
+
+    def try_apply_move(
+        self,
+        state: BitBoardGameState,
+        move: tuple[int, int],
+        stone: int,
+    ) -> BitBoardGameState | None:
+        if state.winner is not None:
+            return None
+
+        if stone != state.current_turn:
+            return None
+
+        result = update_bit_board(
+            state.board, move, stone
+        )
+
+        if result is None:
+            return None
+
+        board, captured = result
+        black_captured, white_captured = state.captures
+
+        if stone == BLACK:
+            black_captured += captured
+        else:
+            white_captured += captured
+
+        next_state = replace(
+            state,
+            board=board,
+            captures=(black_captured, white_captured),
+            current_turn=-stone,
+            last_move=move,
+        )
+
+        return self._resolve_game_state(next_state, stone)
 
     def _resolve_game_state(
         self,

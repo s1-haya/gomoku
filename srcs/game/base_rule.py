@@ -36,3 +36,12 @@ class GameRule(Protocol[GameStateT]):
         state: GameStateT,
     ) -> bool:
         """Check whether the game has ended."""
+
+    def try_apply_move(
+        self,
+        state: GameStateT,
+        move: tuple[int, int],
+        stone: int,
+    ) -> GameStateT | None:
+        """Apply a legal move or return None if it is illegal."""
+        ...
