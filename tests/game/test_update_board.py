@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 
-from srcs.update_board import update_board
+from srcs.game.array_board.operations import update_board
 
 class TestUpdateBoard(unittest.TestCase):
     def setUp(self):

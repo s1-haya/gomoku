@@ -1,8 +1,8 @@
 from typing import Protocol
-from srcs.gomoku.game_state import GameState
+from srcs.game.base_state import GameStateT_contra
 
 
-class Evaluator(Protocol):
+class Evaluator(Protocol[GameStateT_contra]):
     """Define the interface for move and board evaluation.
 
     Implementations provide two types of heuristic evaluation:
@@ -17,7 +17,7 @@ class Evaluator(Protocol):
 
     def score_move(
         self,
-        state: GameState,
+        state: GameStateT_contra,
         move: tuple[int, int],
         stone: int,
     ) -> float:
@@ -25,7 +25,7 @@ class Evaluator(Protocol):
 
     def score_board(
         self,
-        state: GameState,
+        state: GameStateT_contra,
         stone: int,
     ) -> float:
         """Evaluate the board from the given player's perspective."""

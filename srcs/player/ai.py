@@ -7,16 +7,20 @@ from time import perf_counter
 import numpy as np
 
 from srcs.player.basic import Player
-from srcs.gomoku.game_state import GameState
+from srcs.game.base_rule import GameRule
+from srcs.game.base_generator import CandidateGenerator
+from srcs.game.base_state import GameStateT
 from srcs.evaluation.base import Evaluator
 from srcs.evaluation.heuristic import HeuristicEvaluator
 from srcs.search_debugger import SearchDebugger
 from srcs.constants import (
     BLACK,
     WHITE,
+    EMPTY_CELL,
 )
 
-class AIPlayer(Player):
+
+class AIPlayer(Player[GameStateT]):
     """Select Gomoku moves using Minimax with alpha-beta pruning.
 
     The AI searches possible future game states by alternating
@@ -32,9 +36,9 @@ class AIPlayer(Player):
     """
     def __init__(
         self,
-        evaluator: Evaluator | None = None,
-        *,
-        rules=None,
+        evaluator: Evaluator = None,
+        candidate_generator: CandidateGenerator[GameStateT] = None,
+        rules: GameRule = None,
         stone: int = BLACK,
         depth: int = 2,
         debug: bool = False,
@@ -50,12 +54,13 @@ class AIPlayer(Player):
             evaluator if evaluator is not None
             else HeuristicEvaluator()
         )
+        self._candidate_generator = candidate_generator
         self._rules = rules
         self._stone = stone
         self._depth = depth
         self._debugger = SearchDebugger() if debug else None
 
-    def get_move(self, game_state: GameState) -> tuple[int, int]:
+    def get_move(self, game_state: GameStateT) -> tuple[int, int]:
         """Select the highest-scoring legal move using Minimax.
 
         Generate nearby candidate moves, filter out illegal moves,
@@ -85,7 +90,7 @@ class AIPlayer(Player):
             self._debugger.start()
 
         try:
-            candidates = self._generate_candidates(game_state)
+            candidates = self._candidate_generator.generate(game_state)
             candidates = [
                 move for move in candidates
                 if self._rules.is_legal_move(
@@ -136,62 +141,62 @@ class AIPlayer(Player):
                 self._debugger.finish()
                 self._debugger.print_stats()
 
-    def _generate_candidates(
-        self,
-        game_state: GameState,
-        radius: int = 2,
-    ) -> list[tuple[int, int]]:
-        """Generate empty positions near existing stones.
+    # def _generate_candidates(
+    #     self,
+    #     game_state: GameStateT,
+    #     radius: int = 2,
+    # ) -> list[tuple[int, int]]:
+    #     """Generate empty positions near existing stones.
 
-        Search within a square neighborhood around every occupied
-        intersection, including stones belonging to both players.
+    #     Search within a square neighborhood around every occupied
+    #     intersection, including stones belonging to both players.
 
-        Duplicate positions and occupied intersections are excluded.
-        Candidates are returned in sorted order for deterministic
-        behavior.
+    #     Duplicate positions and occupied intersections are excluded.
+    #     Candidates are returned in sorted order for deterministic
+    #     behavior.
 
-        Args:
-            game_state: Current game state.
-            radius: Maximum row and column distance from each stone.
-                Defaults to 2.
+    #     Args:
+    #         game_state: Current game state.
+    #         radius: Maximum row and column distance from each stone.
+    #             Defaults to 2.
 
-        Returns:
-            A sorted list of unique empty positions as (row, column).
-            Returns the board center if the board is empty.
+    #     Returns:
+    #         A sorted list of unique empty positions as (row, column).
+    #         Returns the board center if the board is empty.
 
-        Note:
-            This method does not check game-specific move restrictions.
-            Legal moves must be filtered separately using GameRules.
-        """
-        board = game_state.board
-        rows, cols = board.shape
+    #     Note:
+    #         This method does not check game-specific move restrictions.
+    #         Legal moves must be filtered separately using GameRules.
+    #     """
+    #     board = game_state.board
+    #     rows, cols = board.shape
 
-        stones = np.argwhere(board != 0)
+    #     stones = np.argwhere(board != 0)
 
-        if len(stones) == 0:
-            return [(rows // 2, cols // 2)]
+    #     if len(stones) == 0:
+    #         return [(rows // 2, cols // 2)]
 
-        candidates = set()
+    #     candidates = set()
 
-        for row, col in stones:
-            for dr in range(-radius, radius + 1):
-                for dc in range(-radius, radius + 1):
-                    r = int(row + dr)
-                    c = int(col + dc)
+    #     for row, col in stones:
+    #         for dr in range(-radius, radius + 1):
+    #             for dc in range(-radius, radius + 1):
+    #                 r = int(row + dr)
+    #                 c = int(col + dc)
 
-                    if not (0 <= r < rows and 0 <= c < cols):
-                        continue
+    #                 if not (0 <= r < rows and 0 <= c < cols):
+    #                     continue
 
-                    if board[r, c] != 0:
-                        continue
+    #                 if game_state.stone_at(r, c) != EMPTY_CELL:
+    #                     continue
 
-                    candidates.add((r, c))
+    #                 candidates.add((r, c))
 
-        return sorted(candidates)
+    #     return sorted(candidates)
 
     def _order_candidates(
         self,
-        game_state: GameState,
+        game_state: GameStateT,
         candidates: list[tuple[int, int]],
         stone: int,
     ) -> list[tuple[int, int]]:
@@ -226,7 +231,7 @@ class AIPlayer(Player):
             reverse=True,
         )
 
-    def _evaluate(self, game_state: GameState) -> float:
+    def _evaluate(self, game_state: GameStateT) -> float:
         """Estimate the board's advantage from the AI's perspective.
 
         Generate nearby candidate moves and find the highest heuristic
@@ -257,7 +262,7 @@ class AIPlayer(Player):
 
     def _minimax(
         self,
-        game_state: GameState,
+        game_state: GameStateT,
         depth: int,
         maximizing: bool,
         alpha: float,
@@ -318,7 +323,7 @@ class AIPlayer(Player):
 
         stone = self._stone if maximizing else -self._stone
 
-        candidates = self._generate_candidates(game_state)
+        candidates = self._candidate_generator.generate(game_state)
         candidates = [
             move for move in candidates
             if self._rules.is_legal_move(

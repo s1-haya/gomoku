@@ -1,4 +1,4 @@
-from srcs.gomoku.gomoku import Gomoku
+from srcs.gomoku import Gomoku
 
 if __name__ == "__main__":
     game = Gomoku()

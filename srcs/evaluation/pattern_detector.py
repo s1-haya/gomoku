@@ -188,3 +188,4 @@ def _score_full_line(line: tuple[int, ...]) -> int:
         used_positions.update(positions)
 
     return total_score
+

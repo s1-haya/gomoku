@@ -1,4 +1,4 @@
-from srcs.gomoku.game_state import GameState
+from srcs.game.base_state import GameStateT_contra
 from srcs.evaluation.pattern_detector import (
     detect_local_patterns,
     detect_board_patterns,
@@ -10,7 +10,7 @@ class HeuristicEvaluator:
 
     def score_move(
         self,
-        state: GameState,
+        state: GameStateT_contra,
         move: tuple[int, int],
         stone: int,
     ) -> float:
@@ -27,7 +27,7 @@ class HeuristicEvaluator:
 
     def score_board(
         self,
-        state: GameState,
+        state: GameStateT_contra,
         stone: int,
     ) -> float:
         """Evaluate the board from the given player's perspective."""

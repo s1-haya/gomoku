@@ -1,9 +1,13 @@
 import numpy as np
 
-from srcs.gomoku.game_state import GameState
-from srcs.check_line import check_line
-from srcs.check_three_double import check_three_double
-from srcs.update_board import update_board
+from typing import Protocol
+from srcs.game.base_rule import GameRule
+from srcs.game.array_board.state import ArrayBoardGameState
+from srcs.game.array_board.operations import (
+	check_line,
+    check_three_double,
+    update_board
+)
 from dataclasses import replace
 from srcs.constants import (
     BLACK,
@@ -14,13 +18,12 @@ CAPTURE_GOAL = 10
 EMPTY_CELL = 0
 
 
-class GameRules:
+class ArrayBoardGameRule(GameRule[ArrayBoardGameState]):
     """Manage move validation, captures and winning conditions."""
-
 
     def is_legal_move(
         self,
-        state: GameState,
+        state: ArrayBoardGameState,
         move: tuple[int, int],
         stone: int,
     ) -> bool:
@@ -46,10 +49,10 @@ class GameRules:
 
     def apply_move(
         self,
-        state: GameState,
+        state: ArrayBoardGameState,
         move: tuple[int, int],
         stone: int,
-    ) -> GameState:
+    ) -> ArrayBoardGameState:
         """Return a new game state after applying a legal move."""
         if state.winner is not None:
             raise ValueError("The game has already ended")
@@ -74,7 +77,7 @@ class GameRules:
         else:
             white_captured += captured
 
-        next_state = GameState(
+        next_state = ArrayBoardGameState(
             board=board,
             captures=(black_captured, white_captured),
             current_turn=-stone,
@@ -85,7 +88,7 @@ class GameRules:
 
     def get_winner(
         self,
-        state: GameState,
+        state: ArrayBoardGameState,
     ) -> int | None:
         """Return the winning stone, or None if no winner exists."""
         black_captured, white_captured = state.captures
@@ -106,19 +109,18 @@ class GameRules:
 
     def is_terminal(
         self,
-        state: GameState,
+        state: ArrayBoardGameState,
     ) -> bool:
         """Check whether the game has ended."""
-        return (
-            self.get_winner(state) is not None
-            or not np.any(state.board == EMPTY_CELL)
+        return self.get_winner(state) is not None or not np.any(
+            state.board == EMPTY_CELL
         )
 
     def _resolve_game_state(
         self,
-        state: GameState,
+        state: ArrayBoardGameState,
         stone: int,
-    ) -> GameState:
+    ) -> ArrayBoardGameState:
         """Resolve capture and alignment winning conditions."""
         black_captured, white_captured = state.captures
 
