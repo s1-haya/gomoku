@@ -69,3 +69,7 @@ class BitBoard:
             diagonal=DirectionBits(black=diagonal, white=diagonal),
             anti_diagonal=DirectionBits(black=diagonal, white=diagonal),
         )
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        return (GRID_SIZE, GRID_SIZE)

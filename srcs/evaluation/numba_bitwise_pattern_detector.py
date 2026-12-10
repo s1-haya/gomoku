@@ -6,6 +6,96 @@ from srcs.evaluation.optimized_bitwise_pattern_detector import (
     detect_patterns,
 )
 
+PATTERN_SCORES = (
+    1_000_000,  # Five
+    100_000,    # Free four
+    10_000,     # Closed four
+    10_000,     # Broken four
+    1_000,      # Free three
+    1_000,      # Broken free three
+    100,        # Closed three
+    50,         # Free two
+    10,         # Closed two
+)
+
+PATTERN_LENGTHS = (
+    5, 6, 6, 5, 6, 6, 6, 6, 6,
+)
+
+
+@njit(cache=True, inline="always")
+def _score_line(
+    own: int,
+    opponent: int,
+    length: int,
+) -> int:
+    """Evaluate a directional line without overlapping stones."""
+
+    patterns = _detect_patterns(
+        own,
+        opponent,
+        length,
+    )
+
+    # Match the padded representation used by the detector.
+    own <<= 1
+
+    # Merge patterns with the same score and window length.
+    patterns = (
+        patterns[0],
+        patterns[1],
+        patterns[2],
+        patterns[3],
+        patterns[4] | patterns[5],
+        0,
+        patterns[6],
+        patterns[7],
+        patterns[8],
+    )
+
+    used_stones = 0
+    score = 0
+
+    for i in range(len(PATTERN_SCORES)):
+        matches = patterns[i]
+
+        window_mask = (
+            (1 << PATTERN_LENGTHS[i]) - 1
+        )
+
+        while matches:
+            lowest_bit = matches & -matches
+
+            stones = own & (
+                lowest_bit * window_mask
+            )
+
+            if not (used_stones & stones):
+                score += PATTERN_SCORES[i]
+                used_stones |= stones
+
+            matches &= matches - 1
+
+    return score
+
+
+@njit(cache=True)
+def score_patterns_batch(
+    lines: np.ndarray,
+) -> int:
+    """Return the total weighted score of directional lines."""
+
+    score = 0
+
+    for i in range(lines.shape[0]):
+        score += _score_line(
+            lines[i, 0],
+            lines[i, 1],
+            lines[i, 2],
+        )
+
+    return score
+
 
 # Compile the existing V2 detector.
 _detect_patterns = njit(

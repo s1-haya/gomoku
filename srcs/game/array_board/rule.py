@@ -3,9 +3,11 @@ import numpy as np
 from typing import Protocol
 from srcs.game.base_rule import GameRule
 from srcs.game.array_board.state import ArrayBoardGameState
-from srcs.check_line import check_line
-from srcs.check_three_double import check_three_double
-from srcs.update_board import update_board
+from srcs.game.array_board.operations import (
+	check_line,
+    check_three_double,
+    update_board
+)
 from dataclasses import replace
 from srcs.constants import (
     BLACK,

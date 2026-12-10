@@ -8,6 +8,8 @@ class GameState(Protocol):
     def current_turn(self) -> int:
         ...
 
+    def stone_at(self, row: int, col: int) -> int:
+        ...
 
 GameStateT = TypeVar(
     "GameStateT",

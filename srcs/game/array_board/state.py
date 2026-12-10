@@ -24,3 +24,7 @@ class ArrayBoardGameState:
                 dtype=int,
             ),
         )
+
+
+    def stone_at(self, row: int, col: int) -> int:
+        return int(self.board[row, col])
