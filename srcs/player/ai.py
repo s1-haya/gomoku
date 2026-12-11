@@ -168,15 +168,20 @@ class AIPlayer(Player[GameStateT]):
             Move ordering affects search efficiency but does not
             change the Minimax objective.
         """
-        return sorted(
+        scores = self._evaluator.score_moves(
+            game_state,
             candidates,
-            key=lambda move: self._evaluator.score_move(
-                game_state,
-                move,
-                stone,
-            ),
-            reverse=True,
+            stone,
         )
+
+        return [
+            move
+            for move, _ in sorted(
+                zip(candidates, scores, strict=True),
+                key=lambda item: item[1],
+                reverse=True,
+            )
+        ]
 
     def _evaluate(self, game_state: GameStateT) -> float:
         """Estimate the board's advantage from the AI's perspective.

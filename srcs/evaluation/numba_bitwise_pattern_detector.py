@@ -153,3 +153,71 @@ def detect_patterns_batch(
         results[i] = count
 
     return results
+
+@njit(cache=True)
+def score_moves_batch(
+    board_lines: np.ndarray,
+    line_lengths: np.ndarray,
+    position_table: np.ndarray,
+    moves: np.ndarray,
+) -> np.ndarray:
+    """Evaluate all candidate moves in a single batch."""
+
+    line_count = board_lines.shape[0]
+    move_count = moves.shape[0]
+
+    scores = np.empty(
+        move_count,
+        dtype=np.int64,
+    )
+
+    before_scores = np.full(
+        line_count,
+        -1,
+        dtype=np.int64,
+    )
+
+    for i in range(move_count):
+        row = moves[i, 0]
+        col = moves[i, 1]
+
+        score = 0
+
+        for d in range(4):
+            index = position_table[row, col, d, 0]
+            mask = position_table[row, col, d, 1]
+
+            black = board_lines[index, 0]
+            white = board_lines[index, 1]
+            length = line_lengths[index]
+
+            # Calculate the original line score only once.
+            if before_scores[index] == -1:
+                before_scores[index] = (
+                    _score_line(black, white, length)
+                    + _score_line(white, black, length)
+                )
+
+            # Simulate a black move.
+            black_after = _score_line(
+                black | mask,
+                white,
+                length,
+            )
+
+            # Simulate a white move.
+            white_after = _score_line(
+                white | mask,
+                black,
+                length,
+            )
+
+            score += (
+                black_after
+                + white_after
+                - before_scores[index]
+            )
+
+        scores[i] = score
+
+    return scores

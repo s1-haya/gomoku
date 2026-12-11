@@ -9,6 +9,7 @@ from srcs.game.bit_wise.state import BitBoardGameState
 from srcs.evaluation.base import Evaluator
 from srcs.evaluation.numba_bitwise_pattern_detector import (
     score_patterns_batch,
+    score_moves_batch,
 )
 
 
@@ -25,6 +26,37 @@ LINE_COUNT = (
     + 2 * (2 * GRID_SIZE - 1)
 )
 
+LINE_OFFSETS = (
+    0,
+    GRID_SIZE,
+    2 * GRID_SIZE,
+    4 * GRID_SIZE - 1,
+)
+
+FLAT_LINE_LENGTHS = np.array(
+    [
+        length
+        for direction in LINE_LENGTHS
+        for length in direction
+    ],
+    dtype=np.int64,
+)
+
+FLAT_POSITION_TABLE = np.array(
+    [
+        [
+            [
+                (LINE_OFFSETS[d] + index, mask)
+                for d, (index, mask) in enumerate(
+                    POSITION_TABLE[row][col]
+                )
+            ]
+            for col in range(GRID_SIZE)
+        ]
+        for row in range(GRID_SIZE)
+    ],
+    dtype=np.int64,
+)
 
 class NumbaBatchEvaluator(
     Evaluator[BitBoardGameState]
@@ -36,7 +68,7 @@ class NumbaBatchEvaluator(
 
     @staticmethod
     def warm_up() -> None:
-        """Compile the scoring function before AI searches."""
+        """Compile scoring functions before AI searches."""
 
         lines = np.array(
             [[0, 0, GRID_SIZE]],
@@ -44,6 +76,25 @@ class NumbaBatchEvaluator(
         )
 
         score_patterns_batch(lines)
+
+        board_lines = np.zeros(
+            (LINE_COUNT, 2),
+            dtype=np.int64,
+        )
+
+        center = GRID_SIZE // 2
+
+        moves = np.array(
+            [[center, center]],
+            dtype=np.int64,
+        )
+
+        score_moves_batch(
+            board_lines,
+            FLAT_LINE_LENGTHS,
+            FLAT_POSITION_TABLE,
+            moves,
+        )
 
     def score_move(
         self,
@@ -200,3 +251,63 @@ class NumbaBatchEvaluator(
             return black_score - white_score
 
         return white_score - black_score
+
+    @staticmethod
+    def _pack_board(
+        state: BitBoardGameState,
+    ) -> np.ndarray:
+        """Convert directional BitBoards into a flat array."""
+
+        board = state.board
+
+        directions = (
+            board.horizontal,
+            board.vertical,
+            board.diagonal,
+            board.anti_diagonal,
+        )
+
+        lines = np.empty(
+            (LINE_COUNT, 2),
+            dtype=np.int64,
+        )
+
+        for d, direction in enumerate(directions):
+            start = LINE_OFFSETS[d]
+            end = start + len(direction.black)
+
+            lines[start:end, 0] = direction.black
+            lines[start:end, 1] = direction.white
+
+        return lines
+
+    def score_moves(
+        self,
+        state: BitBoardGameState,
+        moves: list[tuple[int, int]],
+        stone: int,
+    ) -> list[float]:
+        """Score candidate moves in a single Numba batch.
+
+        Candidates must be valid empty intersections,
+        but they do not have to be legal moves.
+        """
+
+        if not moves:
+            return []
+
+        board_lines = self._pack_board(state)
+
+        move_array = np.asarray(
+            moves,
+            dtype=np.int64,
+        )
+
+        scores = score_moves_batch(
+            board_lines,
+            FLAT_LINE_LENGTHS,
+            FLAT_POSITION_TABLE,
+            move_array,
+        )
+
+        return scores.astype(np.float64).tolist()

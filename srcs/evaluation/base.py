@@ -23,6 +23,15 @@ class Evaluator(Protocol[GameStateT_contra]):
     ) -> float:
         """Score a candidate move for the given stone."""
 
+    def score_moves(
+        self,
+        state: GameStateT_contra,
+        moves: list[tuple[int, int]],
+        stone: int,
+    ) -> list[float]:
+        """Score multiple candidate moves in input order."""
+        ...
+
     def score_board(
         self,
         state: GameStateT_contra,
