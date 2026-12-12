@@ -53,11 +53,11 @@ def update_bit_board(
     board: BitBoard,
     move: tuple[int, int],
     stone: int,
-) -> tuple[BitBoard, int] | None:
+) -> tuple[BitBoard, tuple[tuple[int, int], ...]] | None:
     """Validate and apply a move using a single board construction.
 
     Returns:
-        A new BitBoard and the number of captured stones.
+        A new BitBoard and a tuple of captured stone positions.
         None if the move is illegal.
     """
 
@@ -181,7 +181,7 @@ def update_bit_board(
             captured.append((row - 2 * dr, col - 2 * dc))
 
     # Prepare the directional positions of captured stones.
-    captured_positions = tuple(
+    captured_line_positions = tuple(
         POSITION_TABLE[r][c]
         for r, c in captured
     )
@@ -208,10 +208,10 @@ def update_bit_board(
         )
 
         # Copy opponent lines only when captures exist.
-        if captured_positions:
+        if captured_line_positions:
             updated_opponent = list(opponent_lines)
 
-            for captured_position in captured_positions:
+            for captured_position in captured_line_positions:
                 captured_index, captured_mask = (
                     captured_position[d]
                 )
@@ -245,7 +245,7 @@ def update_bit_board(
             diagonal=updated_directions[2],
             anti_diagonal=updated_directions[3],
         ),
-        len(captured),
+        tuple(captured),
     )
 
 

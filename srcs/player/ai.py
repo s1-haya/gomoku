@@ -288,12 +288,14 @@ class AIPlayer(Player[GameStateT]):
             best_score = -inf
 
             for move in candidates:
-                next_state = self._rules.try_apply_move(
+                result = self._rules.try_apply_move(
                     game_state, move, stone
                 )
 
-                if next_state is None:
+                if result is None:
                     continue
+
+                next_state, _ = result
 
                 has_legal_move = True
 
@@ -319,12 +321,14 @@ class AIPlayer(Player[GameStateT]):
             best_score = inf
 
             for move in candidates:
-                next_state = self._rules.try_apply_move(
+                result = self._rules.try_apply_move(
                     game_state, move, stone
                 )
 
-                if next_state is None:
+                if result is None:
                     continue
+
+                next_state, _ = result
 
                 has_legal_move = True
 

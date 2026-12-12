@@ -46,7 +46,9 @@ class BitBoardGameRule(GameRule[BitBoardGameState]):
         if result is None:
             raise ValueError(f"Illegal move: {move}")
 
-        return result
+        next_state, _ = result
+
+        return next_state
 
     def get_winner(
         self,
@@ -72,7 +74,10 @@ class BitBoardGameRule(GameRule[BitBoardGameState]):
         state: BitBoardGameState,
         move: tuple[int, int],
         stone: int,
-    ) -> BitBoardGameState | None:
+    ) -> tuple[
+        BitBoardGameState, 
+        tuple[tuple[int, int], ...] 
+    ] | None :
         if state.winner is not None:
             return None
 
@@ -86,13 +91,14 @@ class BitBoardGameRule(GameRule[BitBoardGameState]):
         if result is None:
             return None
 
-        board, captured = result
+        board, captured_positions = result
+        captured_count = len(captured_positions)
         black_captured, white_captured = state.captures
 
         if stone == BLACK:
-            black_captured += captured
+            black_captured += captured_count
         else:
-            white_captured += captured
+            white_captured += captured_count
 
         next_state = replace(
             state,
@@ -102,7 +108,7 @@ class BitBoardGameRule(GameRule[BitBoardGameState]):
             last_move=move,
         )
 
-        return self._resolve_game_state(next_state, stone)
+        return self._resolve_game_state(next_state, stone), captured_positions
 
     def _resolve_game_state(
         self,
@@ -213,13 +219,12 @@ class BitBoardGameRule(GameRule[BitBoardGameState]):
             if result is None:
                 continue
 
-            board, captured = result
-
-            if captured == 0:
+            board, captured_positions = result
+            if not captured_positions:
                 continue
 
             # Capture victory takes priority.
-            if captured_count + captured >= CAPTURE_GOAL:
+            if captured_count + len(captured_positions) >= CAPTURE_GOAL:
                 return can_break, True
 
             # Check whether all winning alignments are broken.

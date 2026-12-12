@@ -42,6 +42,6 @@ class GameRule(Protocol[GameStateT]):
         state: GameStateT,
         move: tuple[int, int],
         stone: int,
-    ) -> GameStateT | None:
+    ) -> tuple[GameStateT, tuple[tuple[int, int], ...] | None]:
         """Apply a legal move or return None if it is illegal."""
         ...
