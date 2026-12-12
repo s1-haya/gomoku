@@ -90,44 +90,57 @@ class AIPlayer(Player[GameStateT]):
             self._debugger.start()
 
         try:
-            candidates = self._candidate_generator.generate(game_state)
-            candidates = [
-                move for move in candidates
-                if self._rules.is_legal_move(
-                    game_state, move, self._stone
-                )
-            ]
+            self._evaluator.initialize(game_state)
 
-            if not candidates:
-                raise ValueError("No legal candidate moves")
+            candidates = self._candidate_generator.generate(
+                game_state
+            )
 
             candidates = self._order_candidates(
                 game_state, candidates, self._stone
             )
 
-            best_move = candidates[0]
+            best_move = None
             best_score = -inf
             alpha = -inf
             beta = inf
 
             for move in candidates:
-                next_state = self._rules.apply_move(
+                result = self._rules.try_apply_move(
                     game_state, move, self._stone
                 )
 
-                score = self._minimax(
+                if result is None:
+                    continue
+
+                next_state, captured_positions = result
+
+                self._evaluator.make(
                     next_state,
-                    self._depth - 1,
-                    maximizing=False,
-                    alpha=alpha,
-                    beta=beta,
+                    move,
+                    captured_positions,
                 )
 
-                if score > best_score:
+                try:
+                    score = self._minimax(
+                        next_state,
+                        self._depth - 1,
+                        maximizing=False,
+                        alpha=alpha,
+                        beta=beta,
+                    )
+
+                finally:
+                    self._evaluator.unmake()
+
+                if best_move is None or score > best_score:
                     best_score = score
                     best_move = move
 
                 alpha = max(alpha, best_score)
+
+            if best_move is None:
+                raise ValueError("No legal candidate moves")
 
             if self._debugger is not None:
                 self._debugger.record_result(
@@ -225,35 +238,37 @@ class AIPlayer(Player[GameStateT]):
         Recursively simulate legal moves while alternating between
         maximizing (AI) and minimizing (opponent) turns.
 
-        The search stops when a winner is detected, the game ends,
-        or the remaining depth reaches zero.c Non-terminal leaf
-        states are evaluated using the board heuristic.
+        Incrementally update the evaluation cache before exploring
+        a child node and restore it after returning to the parent.
 
-        Alpha and beta track the best bounds found so far, allowing
-        branches that cannot affect the final decision to be skipped.
+        Minimax formulas:
+            MAX: V(s) = max(V(child))
+            MIN: V(s) = min(V(child))
+
+        Alpha-beta formulas:
+            MAX: alpha = max(alpha, best_score)
+            MIN: beta = min(beta, best_score)
+            Prune when alpha >= beta.
 
         Args:
             game_state: Current game state at this search node.
             depth: Number of remaining plies to explore.
-            maximizing: True for the AI's turn (MAX), False for
-                the opponent's turn (MIN).
-            alpha: Best score guaranteed to the maximizing player
-                along the current search path.
-            beta: Best score guaranteed to the minimizing player
-                along the current search path.
+            maximizing: True for MAX, False for MIN.
+            alpha: Lower bound for the maximizing player.
+            beta: Upper bound for the minimizing player.
 
         Returns:
-            The Minimax score of the current state from the AI's
-            perspective. Positive scores favor the AI; negative
-            scores favor the opponent.
+            The Minimax score from the AI's perspective.
+
+        Preconditions:
+            The evaluation cache must be synchronized with
+            the current game state.
 
         Note:
-            Terminal wins receive large positive or negative scores.
-            The remaining depth is added to favor faster wins and
-            slower losses.
-
-            If no legal candidates are generated, the current
-            implementation falls back to the heuristic evaluation.
+            Terminal scores favor faster wins and slower losses.
+            Every successful make() must be paired with unmake().
+            If no legal candidate exists, fall back to the
+            heuristic evaluation.
         """
         if self._debugger is not None:
             self._debugger.record_node()
@@ -275,78 +290,61 @@ class AIPlayer(Player[GameStateT]):
 
         stone = self._stone if maximizing else -self._stone
 
-        candidates = self._candidate_generator.generate(game_state)
+        candidates = self._candidate_generator.generate(
+            game_state
+        )
+
         candidates = self._order_candidates(
             game_state, candidates, stone
         )
 
-        if not candidates:
-            return self._evaluate(game_state)
-
         has_legal_move = False
-        if maximizing:
-            best_score = -inf
+        best_score = -inf if maximizing else inf
 
-            for move in candidates:
-                result = self._rules.try_apply_move(
-                    game_state, move, stone
-                )
+        for move in candidates:
+            result = self._rules.try_apply_move(
+                game_state, move, stone
+            )
 
-                if result is None:
-                    continue
+            if result is None:
+                continue
 
-                next_state, _ = result
+            next_state, captured_positions = result
 
-                has_legal_move = True
+            has_legal_move = True
 
+            self._evaluator.make(
+                next_state,
+                move,
+                captured_positions,
+            )
+
+            try:
                 score = self._minimax(
                     next_state,
                     depth - 1,
-                    maximizing=False,
+                    maximizing=not maximizing,
                     alpha=alpha,
                     beta=beta,
                 )
 
+            finally:
+                self._evaluator.unmake()
+
+            if maximizing:
                 best_score = max(best_score, score)
                 alpha = max(alpha, best_score)
 
-                if alpha >= beta:
-                    if self._debugger is not None:
-                        self._debugger.record_pruning()
-                    break
-
-            return best_score
-
-        else:
-            best_score = inf
-
-            for move in candidates:
-                result = self._rules.try_apply_move(
-                    game_state, move, stone
-                )
-
-                if result is None:
-                    continue
-
-                next_state, _ = result
-
-                has_legal_move = True
-
-                score = self._minimax(
-                    next_state,
-                    depth - 1,
-                    maximizing=True,
-                    alpha=alpha,
-                    beta=beta,
-                )
-
+            else:
                 best_score = min(best_score, score)
                 beta = min(beta, best_score)
 
-                if alpha >= beta:
-                    if self._debugger is not None:
-                        self._debugger.record_pruning()
-                    break
-            if not has_legal_move:
-                return self._evaluate(game_state)
-            return best_score
+            if alpha >= beta:
+                if self._debugger is not None:
+                    self._debugger.record_pruning()
+                break
+
+        if not has_legal_move:
+            return self._evaluate(game_state)
+
+        return best_score

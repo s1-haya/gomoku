@@ -115,10 +115,10 @@ class BitBoardTestCase(unittest.TestCase):
         if result is None:
             self.fail(f"Unexpected illegal move: {move}")
 
-        updated_board, captured = result
+        updated_board, captured_positions = result
 
         self.assertEqual(updated_board, expected_board)
-        self.assertEqual(captured, expected_captured)
+        self.assertEqual(len(captured_positions), expected_captured)
 
         self.assertIsNot(updated_board, board)
 

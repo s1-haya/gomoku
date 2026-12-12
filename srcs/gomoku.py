@@ -88,9 +88,14 @@ class Gomoku:
                 if not self.can_place_at(*clicked):
                     continue
 
-                next_state = self.rules.try_apply_move(
+                result = self.rules.try_apply_move(
                     self.game_state, clicked, BLACK
                 )
+
+                if result is not None:
+                    next_state, _ = result
+                else:
+                    next_state = None
 
                 if next_state is None:
                     self.game_state = replace(

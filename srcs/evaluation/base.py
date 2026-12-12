@@ -38,3 +38,20 @@ class Evaluator(Protocol[GameStateT_contra]):
         stone: int,
     ) -> float:
         """Evaluate the board from the given player's perspective."""
+
+    def initialize(
+    self,
+    state: GameStateT_contra,
+    ) -> None:
+        ...
+
+    def make(
+        self,
+        next_state: GameStateT_contra,
+        move: tuple[int, int],
+        captured_positions: tuple[tuple[int, int], ...],
+    ) -> None:
+        ...
+
+    def unmake(self) -> None:
+        ...

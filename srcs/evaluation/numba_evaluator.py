@@ -8,6 +8,8 @@ from srcs.game.bit_wise.constants import (
 from srcs.game.bit_wise.state import BitBoardGameState
 from srcs.evaluation.base import Evaluator
 from srcs.evaluation.numba_bitwise_pattern_detector import (
+    initialize_line_scores,
+    score_affected_lines,
     score_patterns_batch,
     score_moves_batch,
 )
@@ -65,6 +67,37 @@ class NumbaBatchEvaluator(
 
     def __init__(self) -> None:
         self.warm_up()
+        self._line_scores = np.zeros(
+            (LINE_COUNT, 2),
+            dtype=np.int64,
+        )
+        self.total_score = 0
+        self._capture_score = 0
+        self._undo_stack = []
+
+    def initialize(
+        self,
+        state: BitBoardGameState,
+    ) -> None:
+        """Initialize the evaluation cache for a new search."""
+
+        board_lines = self._pack_board(state)
+
+        line_score = initialize_line_scores(
+            board_lines,
+            FLAT_LINE_LENGTHS,
+            self._line_scores,
+        )
+
+        self._capture_score = int(self._score_captures(
+            state, BLACK
+        ))
+
+        self._total_score = int(
+            line_score + self._capture_score
+        )
+
+        self._undo_stack.clear()
 
     @staticmethod
     def warm_up() -> None:
@@ -94,6 +127,38 @@ class NumbaBatchEvaluator(
             FLAT_LINE_LENGTHS,
             FLAT_POSITION_TABLE,
             moves,
+        )
+
+        board_lines = np.zeros(
+            (LINE_COUNT, 2),
+            dtype=np.int64,
+        )
+
+        line_scores = np.empty(
+            (LINE_COUNT, 2),
+            dtype=np.int64,
+        )
+
+        initialize_line_scores(
+            board_lines,
+            FLAT_LINE_LENGTHS,
+            line_scores,
+        )
+
+        affected_lines = np.array(
+            [9, 28, 56, 93],
+            dtype=np.int64,
+        )
+
+        board_lines = np.zeros(
+            (4, 2),
+            dtype=np.int64,
+        )
+
+        score_affected_lines(
+            board_lines,
+            affected_lines,
+            FLAT_LINE_LENGTHS,
         )
 
     def score_move(
@@ -281,6 +346,7 @@ class NumbaBatchEvaluator(
 
         return lines
 
+
     def score_moves(
         self,
         state: BitBoardGameState,
@@ -311,3 +377,235 @@ class NumbaBatchEvaluator(
         )
 
         return scores.astype(np.float64).tolist()
+
+    @staticmethod
+    def _get_affected_lines(
+        move: tuple[int, int],
+        captured_positions: tuple[tuple[int, int], ...],
+    ) -> np.ndarray:
+        """Return unique line indices affected by a move."""
+
+        row, col = move
+
+        affected_lines = set(
+            FLAT_POSITION_TABLE[row, col, :, 0]
+        )
+
+        for row, col in captured_positions:
+            affected_lines.update(
+                FLAT_POSITION_TABLE[row, col, :, 0]
+            )
+
+        return np.array(
+            # delete sorted for debugging
+            sorted(affected_lines),
+            dtype=np.int64,
+        )
+
+    @staticmethod
+    def _pack_affected_lines(
+        state: BitBoardGameState,
+        affected_lines: np.ndarray,
+    ) -> np.ndarray:
+        """Pack only the affected directional bitboards."""
+
+        board = state.board
+
+        directions = (
+            board.horizontal,
+            board.vertical,
+            board.diagonal,
+            board.anti_diagonal,
+        )
+
+        lines = np.empty(
+            (len(affected_lines), 2),
+            dtype=np.int64,
+        )
+
+        for i, index in enumerate(affected_lines):
+
+            if index < LINE_OFFSETS[1]:
+                d = 0
+
+            elif index < LINE_OFFSETS[2]:
+                d = 1
+
+            elif index < LINE_OFFSETS[3]:
+                d = 2
+
+            else:
+                d = 3
+
+            local_index = index - LINE_OFFSETS[d]
+
+            direction = directions[d]
+
+            lines[i, 0] = direction.black[local_index]
+            lines[i, 1] = direction.white[local_index]
+
+        return lines
+
+    def make(
+        self,
+        next_state: BitBoardGameState,
+        move: tuple[int, int],
+        captured_positions: tuple[tuple[int, int], ...],
+    ) -> None:
+        """Incrementally update the evaluation cache.
+
+        Reevaluate only the lines affected by newly placed
+        or captured stones, reusing unaffected line scores.
+
+        Evaluation formulas:
+            S_total = L_black - L_white + C_black - C_white
+
+            L_delta = L_new - L_previous
+            C_delta = C_new - C_previous
+
+            S_new = S_previous + L_delta + C_delta
+
+        Where:
+            S: Total evaluation score.
+            L: Line evaluation score.
+            C: Capture evaluation score.
+
+            L_previous and L_new represent the score
+            differences (BLACK - WHITE) of affected lines.
+
+            C_previous and C_new represent the capture
+            score differences (BLACK - WHITE).
+
+        Args:
+            next_state: Game state after applying a legal move.
+            move: Position of the newly placed stone.
+            captured_positions: Positions of captured stones.
+
+        Preconditions:
+            The evaluation cache must be initialized and
+            synchronized with the parent game state.
+
+        Side effects:
+            Updates the affected line scores, total score,
+            and capture score in place.
+            Pushes previous evaluation data onto the undo
+            stack for subsequent restoration by unmake().
+        """
+
+        # 1. Identify affected lines.
+        affected_lines = self._get_affected_lines(
+            move,
+            captured_positions,
+        )
+
+        # 2. Save previous evaluation scores.
+        previous_scores = self._line_scores[
+            affected_lines
+        ]
+
+        previous_total_score = self._total_score
+        previous_capture_score = self._capture_score
+
+        # 3. Extract affected bitboards.
+        board_lines = self._pack_affected_lines(
+            next_state,
+            affected_lines,
+        )
+
+        # 4. Reevaluate affected lines.
+        new_scores = score_affected_lines(
+            board_lines,
+            affected_lines,
+            FLAT_LINE_LENGTHS,
+        )
+
+        # 5. Calculate the line score difference.
+        previous_line_score = int(
+            previous_scores[:, 0].sum()
+            - previous_scores[:, 1].sum()
+        )
+
+        new_line_score = int(
+            new_scores[:, 0].sum()
+            - new_scores[:, 1].sum()
+        )
+
+        line_delta = (
+            new_line_score - previous_line_score
+        )
+
+        # 6. Calculate the capture score difference.
+        new_capture_score = int(
+            self._score_captures(next_state, BLACK)
+        )
+
+        capture_delta = (
+            new_capture_score - previous_capture_score
+        )
+
+        # 7. Prepare the new total score.
+        new_total_score = (
+            previous_total_score
+            + line_delta
+            + capture_delta
+        )
+
+        # 8. Save undo information.
+        self._undo_stack.append(
+            (
+                affected_lines,
+                previous_scores,
+                previous_total_score,
+                previous_capture_score,
+            )
+        )
+
+        # 9. Update the evaluation cache.
+        self._line_scores[affected_lines] = new_scores
+
+        self._total_score = new_total_score
+        self._capture_score = new_capture_score
+
+
+
+    def unmake(self) -> None:
+        """Restore the previous evaluation cache.
+
+        Restore only the affected line scores and previously
+        saved evaluation values without reevaluating the board.
+
+        Restoration formulas:
+            L_current[A] = L_previous[A]
+            S_current = S_previous
+            C_current = C_previous
+
+        Where:
+            A: Set of affected line indices.
+            L: Individual line scores (BLACK and WHITE).
+            S: Total evaluation score.
+            C: Capture evaluation score.
+
+        Preconditions:
+            The undo stack must contain at least one entry.
+
+        Side effects:
+            Pops the latest undo entry and restores the
+            previous evaluation cache in place.
+
+        Raises:
+            RuntimeError: If the undo stack is empty.
+        """
+
+        if not self._undo_stack:
+            raise RuntimeError("Undo stack is empty")
+
+        (
+            affected_lines,
+            previous_scores,
+            previous_total_score,
+            previous_capture_score,
+        ) = self._undo_stack.pop()
+
+        self._line_scores[affected_lines] = previous_scores
+        self._total_score = previous_total_score
+        self._capture_score = previous_capture_score

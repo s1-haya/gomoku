@@ -1,3 +1,5 @@
+from numba import np
+
 from srcs.constants import BLACK, WHITE, GRID_SIZE, DIRECTIONS
 from srcs.game.bit_wise.constants import (
     LAST_INDEX,

@@ -221,3 +221,82 @@ def score_moves_batch(
         scores[i] = score
 
     return scores
+
+
+def score_batch_patterns(
+    lines: np.ndarray,
+) -> int:
+    """Evaluate the board using precomputed pattern scores."""
+
+    score = 0
+    for i in range(lines.shape[0]):
+        score = _score_line(
+            lines[i, 0],
+            lines[i, 1],
+            lines[i, 2],
+        )
+    return score
+
+
+@njit(cache=True)
+def initialize_line_scores(
+    board_lines: np.ndarray,
+    line_lengths: np.ndarray,
+    line_scores: np.ndarray,
+) -> int:
+    """Initialize individual line scores and return their total."""
+
+    total_score = 0
+
+    for i in range(board_lines.shape[0]):
+        black = board_lines[i, 0]
+        white = board_lines[i, 1]
+        length = line_lengths[i]
+
+        black_score = _score_line(
+            black, white, length
+        )
+
+        white_score = _score_line(
+            white, black, length
+        )
+
+        line_scores[i, 0] = black_score
+        line_scores[i, 1] = white_score
+
+        total_score += black_score - white_score
+
+    return total_score
+
+
+@njit(cache=True)
+def score_affected_lines(
+    board_lines: np.ndarray,
+    affected_lines: np.ndarray,
+    line_lengths: np.ndarray,
+) -> np.ndarray:
+    """Reevaluate only the affected board lines."""
+
+    scores = np.empty(
+        (affected_lines.shape[0], 2),
+        dtype=np.int64,
+    )
+
+    for i in range(affected_lines.shape[0]):
+
+        index = affected_lines[i]
+
+        black = board_lines[i, 0]
+        white = board_lines[i, 1]
+
+        length = line_lengths[index]
+
+        scores[i, 0] = _score_line(
+            black, white, length
+        )
+
+        scores[i, 1] = _score_line(
+            white, black, length
+        )
+
+    return scores

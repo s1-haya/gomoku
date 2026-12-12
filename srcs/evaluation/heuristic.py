@@ -34,3 +34,17 @@ class HeuristicEvaluator:
         own_score = detect_board_patterns(state.board, stone)
         opponent_score = detect_board_patterns(state.board, -stone)
         return float(own_score - opponent_score)
+
+    def initialize(self, state: GameStateT_contra) -> None:
+        pass
+
+    def make(
+        self,
+        next_state: GameStateT_contra,
+        move: tuple[int, int],
+        captured_positions: tuple[tuple[int, int], ...],
+    ) -> None:
+        pass
+
+    def unmake(self) -> None:
+        pass
