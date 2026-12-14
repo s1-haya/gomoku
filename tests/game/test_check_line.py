@@ -3,7 +3,7 @@ import numpy as np
 
 # Paste or import check_line here:
 # from your_module import check_line
-from srcs.check_line import check_line
+from srcs.game.array_board.operations import check_line
 
 class TestCheckLine(unittest.TestCase):
     def setUp(self):

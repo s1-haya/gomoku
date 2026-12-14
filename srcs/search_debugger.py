@@ -54,4 +54,5 @@ class SearchDebugger:
         print(f"Best score: {stats.best_score}")
         print(f"Completed depth: {stats.completed_depth}")
         print(f"Nodes per second: {stats.nodes / stats.elapsed_time:.2f}")
-        print(f"Time per node: {stats.elapsed_time * 1000 / stats.nodes:.2f} ms")
+        if stats.nodes > 0:
+            print(f"Time per node: {stats.elapsed_time * 1000 / stats.nodes:.2f} ms")

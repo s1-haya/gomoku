@@ -1,36 +1,37 @@
 import sys
-import numpy as np
 import pygame
-
+from dataclasses import replace
 from srcs.constants import (
     GRID_SIZE,
     BLACK,
     WHITE,
     EMPTY_CELL,
-    CAPTURE_GOAL,
 )
 from srcs.board_renderer import (
     FPS,
     BoardRenderer,
 )
-from srcs.check_line import check_line
-from srcs.check_three_double import check_three_double
-from srcs.update_board import update_board
 from srcs.player.ai import AIPlayer
-from srcs.gomoku.game_state import GameState
-from srcs.gomoku.game_rules import GameRules
-
+from srcs.game.array_board.state import ArrayBoardGameState
+from srcs.game.array_board.rule import ArrayBoardGameRule
+from srcs.game.bit_wise.state import BitBoardGameState
+from srcs.game.bit_wise.rule import BitBoardGameRule
+from srcs.game.base_generator import CandidateGenerator
+from srcs.game.bit_wise.generator import BitBoardCandidateGenerator
+from srcs.evaluation.numba_evaluator import NumbaBatchEvaluator
 
 class Gomoku:
     def __init__(self) -> None:
         self.renderer = BoardRenderer()
         self.clock = pygame.time.Clock()
-        self.rules = GameRules()
-        self.ai = AIPlayer(stone=WHITE, depth=2, rules=self.rules, debug=True)
+        self.rules = BitBoardGameRule()
+        self.generator = BitBoardCandidateGenerator()
+        print(f"Initializing AI player... {self.generator=}, {self.rules=}")
+        self.ai = AIPlayer(stone=WHITE, depth=4, evaluator=NumbaBatchEvaluator(), candidate_generator=self.generator, rules=self.rules, debug=True)
 
     def _reset_game(self) -> None:
         """Reset all game state fields to their initial values."""
-        self.game_state = GameState.initial()
+        self.game_state = BitBoardGameState.initial()
 
     @property
     def is_game_over(self) -> bool:
@@ -49,7 +50,7 @@ class Gomoku:
         return (
             0 <= row < GRID_SIZE
             and 0 <= col < GRID_SIZE
-            and self.game_state.board[row, col] == EMPTY_CELL
+            and self.game_state.stone_at(row, col) == EMPTY_CELL
         )
 
     def _get_hover_pos(self) -> tuple[int, int] | None:
@@ -66,16 +67,41 @@ class Gomoku:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return False
-            if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_q):
+
+            if event.type == pygame.KEYDOWN and event.key in (
+                pygame.K_ESCAPE,
+                pygame.K_q,
+            ):
                 return False
+
             if (
                 event.type == pygame.MOUSEBUTTONDOWN
                 and event.button == 1
                 and self.is_my_turn
+                and self.game_state.winner is None
             ):
                 clicked = self.renderer.pixel_to_grid(*event.pos)
-                if clicked is not None and self.can_place_at(*clicked):
-                    self.game_state = self.rules.apply_move(self.game_state, clicked, BLACK)
+
+                if clicked is None:
+                    continue
+
+                if not self.can_place_at(*clicked):
+                    continue
+
+                next_state = self.rules.try_apply_move(
+                    self.game_state, clicked, BLACK
+                )
+
+                if next_state is None:
+                    self.game_state = replace(
+                        self.game_state,
+                        winner=-self.game_state.current_turn,
+                        last_move=clicked,
+                        pending_winner=None,
+                    )
+                else:
+                    self.game_state = next_state
+
         return True
 
     def _get_status_text(self) -> str | None:
@@ -87,14 +113,10 @@ class Gomoku:
         return None
 
     def _render_frame(self, hover_pos: tuple[int, int] | None) -> None:
-        """Render the current board, scores, hover preview, and status banner."""
+        """Render the current game state and status banner."""
         self.renderer.render(
-            board=self.game_state.board,
-            my_captured=self.game_state.captures[0],
-            opponent_captured=self.game_state.captures[1],
+            state=self.game_state,
             hover_pos=hover_pos,
-            hover_stone=BLACK,
-            last_move=self.game_state.last_move,
             status_text=self._get_status_text(),
         )
 

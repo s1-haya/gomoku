@@ -1,7 +1,6 @@
 import sys
 import numpy as np
 import pygame
-
 from srcs.constants import (
     GRID_SIZE,
     BLACK,
@@ -9,6 +8,7 @@ from srcs.constants import (
     EMPTY_CELL,
     CAPTURE_GOAL,
 )
+from srcs.game.base_state import GameState
 
 # --- Board & Layout Constants ---
 CELL_SIZE = 40
@@ -44,6 +44,21 @@ COLOR_OPPONENT = (240, 240, 240)
 COLOR_TEXT = (30, 30, 30)
 COLOR_LAST_MOVE = (220, 50, 50)
 COLOR_STATUS_BG = (255, 250, 230)
+
+
+class RenderableGameState(GameState):
+    """Define the minimum state interface required by the renderer."""
+
+    @property
+    def captures(self) -> tuple[int, int]:
+        ...
+
+    @property
+    def last_move(self) -> tuple[int, int] | None:
+        ...
+
+    def stone_at(self, row: int, col: int) -> int:
+        ...
 
 
 class BoardRenderer:
@@ -122,20 +137,39 @@ class BoardRenderer:
         opp_label = self.font.render(f" : {opponent_captured} / {CAPTURE_GOAL}", True, COLOR_TEXT)
         self.screen.blit(opp_label, (opp_x + COUNTER_TEXT_OFFSET[0], opp_y + COUNTER_TEXT_OFFSET[1]))
 
-    def draw_stones(self, board: np.ndarray) -> None:
-        """Draw placed stones on the board."""
-        for r in range(GRID_SIZE):
-            for c in range(GRID_SIZE):
-                val = board[r, c]
-                if val == EMPTY_CELL:
+    def draw_stones(self, state: RenderableGameState) -> None:
+        """Draw stones independently of the board representation."""
+        for row in range(GRID_SIZE):
+            for col in range(GRID_SIZE):
+                stone = state.stone_at(row, col)
+
+                if stone == EMPTY_CELL:
                     continue
 
-                cx, cy = self.grid_to_pixel(r, c)
-                if val == BLACK:
-                    pygame.draw.circle(self.screen, COLOR_ME, (cx, cy), self.stone_radius)
-                elif val == WHITE:
-                    pygame.draw.circle(self.screen, COLOR_OPPONENT, (cx, cy), self.stone_radius)
-                    pygame.draw.circle(self.screen, COLOR_LINE, (cx, cy), self.stone_radius, LINE_WIDTH)
+                cx, cy = self.grid_to_pixel(row, col)
+
+                if stone == BLACK:
+                    pygame.draw.circle(
+                        self.screen,
+                        COLOR_ME,
+                        (cx, cy),
+                        self.stone_radius,
+                    )
+
+                elif stone == WHITE:
+                    pygame.draw.circle(
+                        self.screen,
+                        COLOR_OPPONENT,
+                        (cx, cy),
+                        self.stone_radius,
+                    )
+                    pygame.draw.circle(
+                        self.screen,
+                        COLOR_LINE,
+                        (cx, cy),
+                        self.stone_radius,
+                        LINE_WIDTH,
+                    )
 
     def draw_hover(self, hover_pos: tuple[int, int] | None, stone_type: int = BLACK) -> None:
         """Draw a semi-transparent stone preview at the hovered grid intersection."""
@@ -187,23 +221,45 @@ class BoardRenderer:
         pygame.draw.rect(self.screen, COLOR_LINE, (box_x, box_y, box_w, box_h), LINE_WIDTH, border_radius=6)
         self.screen.blit(text_surf, (box_x + pad_x, box_y + pad_y))
 
+
+
     def render(
         self,
-        board: np.ndarray,
-        my_captured: int,
-        opponent_captured: int,
+        state: RenderableGameState,
         hover_pos: tuple[int, int] | None = None,
-        hover_stone: int = BLACK,
-        last_move: tuple[int, int] | None = None,
+        hover_stone: int | None = None,
         status_text: str | None = None,
     ) -> None:
-        """Render a full frame."""
+        """Render a full frame from a game state."""
         self.screen.blit(self.board_bg, (0, 0))
-        self.draw_counters(my_captured, opponent_captured)
-        self.draw_stones(board)
-        self.draw_last_move(last_move)
-        self.draw_hover(hover_pos, hover_stone)
+
+        black_captures, white_captures = state.captures
+
+        self.draw_counters(
+            black_captures,
+            white_captures,
+        )
+
+        self.draw_stones(state)
+        self.draw_last_move(state.last_move)
+
+        # Do not draw the hover preview over an occupied cell.
+        if hover_pos is not None:
+            row, col = hover_pos
+
+            if (
+                not (0 <= row < GRID_SIZE and 0 <= col < GRID_SIZE)
+                or state.stone_at(row, col) != EMPTY_CELL
+            ):
+                hover_pos = None
+
+        self.draw_hover(
+            hover_pos,
+            state.current_turn if hover_stone is None else hover_stone,
+        )
+
         self.draw_status(status_text)
+
         pygame.display.flip()
 
 

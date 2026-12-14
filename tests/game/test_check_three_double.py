@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 
-from srcs.check_three_double import check_three_double
+from srcs.game.array_board.operations import check_three_double
 
 class TestCheckThreeDouble(unittest.TestCase):
     def setUp(self):
