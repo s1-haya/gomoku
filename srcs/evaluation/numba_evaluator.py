@@ -414,9 +414,22 @@ class NumbaBatchEvaluator(
         move: tuple[int, int],
         captured_positions: tuple[tuple[int, int], ...],
     ) -> np.ndarray:
-        """Return unique line indices affected by a move."""
+        """
+        Return unique line indices affected by a move.
 
+        Fast path:
+            Retrieve four unique line indices directly
+            when no stones are captured.
+
+        General path:
+            Collect and deduplicate all lines affected
+            by placed and captured stones.
+        """
         row, col = move
+
+        move_lines = FLAT_POSITION_TABLE[row, col, :, 0]
+        if not captured_positions:
+            return move_lines
 
         affected_lines = set(
             FLAT_POSITION_TABLE[row, col, :, 0]
