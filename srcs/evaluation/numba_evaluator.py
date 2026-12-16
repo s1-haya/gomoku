@@ -155,10 +155,16 @@ class NumbaBatchEvaluator(
             dtype=np.int64,
         )
 
+        previous_scores = np.zeros(
+            (4, 2),
+            dtype=np.int64,
+        )
+
         score_affected_lines(
             board_lines,
             affected_lines,
             FLAT_LINE_LENGTHS,
+            previous_scores,
         )
 
     def score_move(
@@ -226,6 +232,31 @@ class NumbaBatchEvaluator(
         )
 
     def score_board(
+        self,
+        state: BitBoardGameState,
+        stone: int,
+    ) -> float:
+        """Return the cached board evaluation.
+
+        Evaluation formulas:
+            S_black = L_black - L_white + C_black - C_white
+            S_white = -S_black
+
+        Preconditions:
+            The evaluation cache must be initialized and
+            synchronized with the given game state.
+
+        Time complexity:
+            O(1)
+        """
+
+        return float(
+            self._total_score
+            if stone == BLACK
+            else -self._total_score
+        )
+
+    def score_board_full(
         self,
         state: BitBoardGameState,
         stone: int,
@@ -511,27 +542,13 @@ class NumbaBatchEvaluator(
             next_state,
             affected_lines,
         )
-
+    
         # 4. Reevaluate affected lines.
-        new_scores = score_affected_lines(
+        new_scores, line_delta = score_affected_lines(
             board_lines,
             affected_lines,
             FLAT_LINE_LENGTHS,
-        )
-
-        # 5. Calculate the line score difference.
-        previous_line_score = int(
-            previous_scores[:, 0].sum()
-            - previous_scores[:, 1].sum()
-        )
-
-        new_line_score = int(
-            new_scores[:, 0].sum()
-            - new_scores[:, 1].sum()
-        )
-
-        line_delta = (
-            new_line_score - previous_line_score
+            previous_scores
         )
 
         # 6. Calculate the capture score difference.

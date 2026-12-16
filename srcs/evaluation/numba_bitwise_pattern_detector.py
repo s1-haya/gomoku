@@ -274,29 +274,37 @@ def score_affected_lines(
     board_lines: np.ndarray,
     affected_lines: np.ndarray,
     line_lengths: np.ndarray,
+    previous_scores: np.ndarray,
 ) -> np.ndarray:
     """Reevaluate only the affected board lines."""
 
-    scores = np.empty(
+    new_scores = np.empty(
         (affected_lines.shape[0], 2),
         dtype=np.int64,
     )
 
+    line_delta = 0
     for i in range(affected_lines.shape[0]):
 
         index = affected_lines[i]
 
         black = board_lines[i, 0]
         white = board_lines[i, 1]
-
         length = line_lengths[index]
 
-        scores[i, 0] = _score_line(
+        new_scores[i, 0] = _score_line(
             black, white, length
         )
 
-        scores[i, 1] = _score_line(
+        new_scores[i, 1] = _score_line(
             white, black, length
         )
 
-    return scores
+        line_delta += (
+            new_scores[i, 0]
+            - new_scores[i, 1]
+            - previous_scores[i, 0]
+            + previous_scores[i, 1]
+        )
+
+    return new_scores, line_delta
