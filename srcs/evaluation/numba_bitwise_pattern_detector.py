@@ -160,6 +160,7 @@ def score_moves_batch(
     line_lengths: np.ndarray,
     position_table: np.ndarray,
     moves: np.ndarray,
+    lines_scores: np.ndarray
 ) -> np.ndarray:
     """Evaluate all candidate moves in a single batch."""
 
@@ -194,8 +195,8 @@ def score_moves_batch(
             # Calculate the original line score only once.
             if before_scores[index] == -1:
                 before_scores[index] = (
-                    _score_line(black, white, length)
-                    + _score_line(white, black, length)
+                    lines_scores[index, 0]
+                    + lines_scores[index, 1]
                 )
 
             # Simulate a black move.

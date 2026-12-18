@@ -121,12 +121,18 @@ class NumbaBatchEvaluator(
             [[center, center]],
             dtype=np.int64,
         )
+        
+        line_scores = np.zeros(
+            (LINE_COUNT, 2),
+            dtype=np.int64
+        )
 
         score_moves_batch(
             board_lines,
             FLAT_LINE_LENGTHS,
             FLAT_POSITION_TABLE,
             moves,
+            line_scores
         )
 
         board_lines = np.zeros(
@@ -405,6 +411,7 @@ class NumbaBatchEvaluator(
             FLAT_LINE_LENGTHS,
             FLAT_POSITION_TABLE,
             move_array,
+            self._line_scores
         )
 
         return scores.astype(np.float64).tolist()
