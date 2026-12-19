@@ -266,7 +266,7 @@ def score_affected_lines(
     affected_lines: np.ndarray,
     line_lengths: np.ndarray,
     previous_scores: np.ndarray,
-) -> np.ndarray:
+) -> tuple[np.ndarray, int]:
     """Reevaluate only the affected board lines."""
 
     new_scores = np.empty(
