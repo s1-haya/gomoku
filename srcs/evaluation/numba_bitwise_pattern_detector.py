@@ -163,18 +163,10 @@ def score_moves_batch(
     lines_scores: np.ndarray
 ) -> np.ndarray:
     """Evaluate all candidate moves in a single batch."""
-
-    line_count = board_lines.shape[0]
     move_count = moves.shape[0]
 
     scores = np.empty(
         move_count,
-        dtype=np.int64,
-    )
-
-    before_scores = np.full(
-        line_count,
-        -1,
         dtype=np.int64,
     )
 
@@ -192,12 +184,10 @@ def score_moves_batch(
             white = board_lines[index, 1]
             length = line_lengths[index]
 
-            # Calculate the original line score only once.
-            if before_scores[index] == -1:
-                before_scores[index] = (
-                    lines_scores[index, 0]
-                    + lines_scores[index, 1]
-                )
+            before_score = (
+                lines_scores[index, 0]
+                + lines_scores[index, 1]
+            )
 
             # Simulate a black move.
             black_after = _score_line(
@@ -216,7 +206,7 @@ def score_moves_batch(
             score += (
                 black_after
                 + white_after
-                - before_scores[index]
+                - before_score
             )
 
         scores[i] = score
