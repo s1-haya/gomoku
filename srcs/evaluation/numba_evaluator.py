@@ -71,7 +71,7 @@ class NumbaBatchEvaluator(
             (LINE_COUNT, 2),
             dtype=np.int64,
         )
-        self.total_score = 0
+        self._total_score = 0
         self._capture_score = 0
         self._undo_stack = []
 
