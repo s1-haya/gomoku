@@ -98,50 +98,51 @@ class AIPlayer(Player[GameStateT]):
             self._evaluator.initialize(game_state)
             self._candidate_analyzer.reset()
 
-            candidates, stats = self._prepare_candidates(game_state, self._stone)
-            
             best_move = None
             best_score = -inf
             alpha = -inf
             beta = inf
 
-            for move in candidates:
-                stats.attempted += 1
+            for candidates, stats in self._prepare_candidates(
+                game_state, self._stone
+            ):
+                for move in candidates:
+                    stats.attempted += 1
 
-                result = self._rules.try_apply_move(
-                    game_state, move, self._stone
-                )
-
-                if result is None:
-                    stats.illegal += 1
-                    continue
-
-                next_state, captured_positions = result
-
-                self._evaluator.make(
-                    next_state,
-                    move,
-                    captured_positions,
-                )
-                stats.explored += 1
-
-                try:
-                    score = self._minimax(
-                        next_state,
-                        self._depth - 1,
-                        maximizing=False,
-                        alpha=alpha,
-                        beta=beta,
+                    result = self._rules.try_apply_move(
+                        game_state, move, self._stone
                     )
 
-                finally:
-                    self._evaluator.unmake()
+                    if result is None:
+                        stats.illegal += 1
+                        continue
 
-                if best_move is None or score > best_score:
-                    best_score = score
-                    best_move = move
+                    next_state, captured_positions = result
 
-                alpha = max(alpha, best_score)
+                    self._evaluator.make(
+                        next_state,
+                        move,
+                        captured_positions,
+                    )
+                    stats.explored += 1
+
+                    try:
+                        score = self._minimax(
+                            next_state,
+                            self._depth - 1,
+                            maximizing=False,
+                            alpha=alpha,
+                            beta=beta,
+                        )
+
+                    finally:
+                        self._evaluator.unmake()
+
+                    if best_move is None or score > best_score:
+                        best_score = score
+                        best_move = move
+
+                    alpha = max(alpha, best_score)
 
             if best_move is None:
                 raise ValueError("No legal candidate moves")
@@ -295,90 +296,110 @@ class AIPlayer(Player[GameStateT]):
 
         stone = self._stone if maximizing else -self._stone
 
-        candidates, stats = self._prepare_candidates(game_state, stone)
-
         has_legal_move = False
         best_score = -inf if maximizing else inf
         explored_count = 0
 
-        for index, move in enumerate(candidates):
-            if self._candidate_limit is not None and explored_count >= self._candidate_limit:
-                stats.limited += len(candidates) - index
-                break
+        for candidates, stats in self._prepare_candidates(game_state, stone):
+            for index, move in enumerate(candidates):
+                if self._candidate_limit is not None and explored_count >= self._candidate_limit:
+                    stats.limited += len(candidates) - index
+                    break
 
-            stats.attempted += 1
+                stats.attempted += 1
 
-            result = self._rules.try_apply_move(
-                game_state, move, stone
-            )
-
-            if result is None:
-                stats.illegal += 1
-                continue
-
-            next_state, captured_positions = result
-
-            has_legal_move = True
-
-            self._evaluator.make(
-                next_state,
-                move,
-                captured_positions,
-            )
-
-            explored_count += 1
-            stats.explored += 1
-
-            try:
-                score = self._minimax(
-                    next_state,
-                    depth - 1,
-                    maximizing=not maximizing,
-                    alpha=alpha,
-                    beta=beta,
+                result = self._rules.try_apply_move(
+                    game_state, move, stone
                 )
 
-            finally:
-                self._evaluator.unmake()
+                if result is None:
+                    stats.illegal += 1
+                    continue
 
-            if maximizing:
-                best_score = max(best_score, score)
-                alpha = max(alpha, best_score)
+                next_state, captured_positions = result
 
-            else:
-                best_score = min(best_score, score)
-                beta = min(beta, best_score)
+                has_legal_move = True
 
-            if alpha >= beta:
-                stats.pruned += len(candidates) - index - 1
-                if self._debugger is not None:
-                    self._debugger.record_pruning()
-                break
+                self._evaluator.make(
+                    next_state,
+                    move,
+                    captured_positions,
+                )
+
+                explored_count += 1
+                stats.explored += 1
+
+                try:
+                    score = self._minimax(
+                        next_state,
+                        depth - 1,
+                        maximizing=not maximizing,
+                        alpha=alpha,
+                        beta=beta,
+                    )
+
+                finally:
+                    self._evaluator.unmake()
+
+                if maximizing:
+                    best_score = max(best_score, score)
+                    alpha = max(alpha, best_score)
+
+                else:
+                    best_score = min(best_score, score)
+                    beta = min(beta, best_score)
+
+                if alpha >= beta:
+                    stats.pruned += len(candidates) - index - 1
+                    if self._debugger is not None:
+                        self._debugger.record_pruning()
+                    return best_score
+
+                if (
+                    self._candidate_limit is not None
+                    and explored_count >= self._candidate_limit
+                ):
+                    stats.limited += len(candidates) - index - 1
+                    return best_score
 
         if not has_legal_move:
             return self._evaluate(game_state)
 
         return best_score
 
-    def _prepare_candidates(self, game_state, stone):
-        start = perf_counter()
+    def _prepare_candidates(
+        self,
+        game_state: GameStateT,
+        stone: int,
+    ):
+        """Lazily generate and order each candidate stage."""
+        stages = self._candidate_generator.generate(game_state)
 
-        candidates = self._candidate_generator.generate(
-            game_state
-        )
+        while True:
+            start = perf_counter()
 
-        generated_at = perf_counter()
+            try:
+                candidates = next(stages)
+            except StopIteration:
+                break
 
-        candidates = self._order_candidates(
-            game_state, candidates, stone
-        )
+            generated_at = perf_counter()
 
-        ordered_at = perf_counter()
+            if not candidates:
+                continue
+            if len(candidates) > 1:
+                candidates = self._order_candidates(
+                    game_state,
+                    candidates,
+                    stone,
+                )
 
-        stats = self._candidate_analyzer.record_generation(
-            count=len(candidates),
-            generation_time=generated_at - start,
-            ordering_time=ordered_at - generated_at,
-        )
+            ordered_at = perf_counter()
 
-        return candidates, stats
+            stats = self._candidate_analyzer.record_generation(
+                count=len(candidates),
+                generation_time=generated_at - start,
+                ordering_time=ordered_at - generated_at,
+            )
+
+            yield candidates, stats

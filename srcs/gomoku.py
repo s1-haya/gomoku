@@ -18,6 +18,7 @@ from srcs.game.bit_wise.state import BitBoardGameState
 from srcs.game.bit_wise.rule import BitBoardGameRule
 from srcs.game.base_generator import CandidateGenerator
 from srcs.game.bit_wise.generator import BitBoardCandidateGenerator
+from srcs.game.bit_wise.tactical_candidate_generator import TacticalCandidateGenerator
 from srcs.evaluation.numba_evaluator import NumbaBatchEvaluator
 
 class Gomoku:
@@ -25,7 +26,7 @@ class Gomoku:
         self.renderer = BoardRenderer()
         self.clock = pygame.time.Clock()
         self.rules = BitBoardGameRule()
-        self.generator = BitBoardCandidateGenerator()
+        self.generator = TacticalCandidateGenerator()
         print(f"Initializing AI player... {self.generator=}, {self.rules=}")
         self.ai = AIPlayer(stone=WHITE, depth=4, evaluator=NumbaBatchEvaluator(), candidate_generator=self.generator, rules=self.rules, debug=True)
 

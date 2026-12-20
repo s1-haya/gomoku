@@ -1,7 +1,9 @@
+from collections.abc import Iterator
+
 import numpy as np
 
-from srcs.game.array_board.game_state import ArrayBoardGameState
-from srcs.player.candidate_generator.base import CandidateGenerator
+from srcs.game.array_board.state import ArrayBoardGameState
+from srcs.game.base_generator import CandidateGenerator
 
 
 class ArrayBoardCandidateGenerator(
@@ -18,8 +20,8 @@ class ArrayBoardCandidateGenerator(
     def generate(
         self,
         state: ArrayBoardGameState,
-    ) -> list[tuple[int, int]]:
-        """Generate empty positions near existing stones."""
+    ) -> Iterator[list[tuple[int, int]]]:
+        """Yield empty positions near existing stones as a single stage."""
 
         board = state.board
         rows, cols = board.shape
@@ -27,7 +29,8 @@ class ArrayBoardCandidateGenerator(
         occupied_rows, occupied_cols = np.nonzero(board)
 
         if len(occupied_rows) == 0:
-            return [(rows // 2, cols // 2)]
+            yield [(rows // 2, cols // 2)]
+            return
 
         candidates: set[tuple[int, int]] = set()
         radius = self._radius
@@ -43,8 +46,7 @@ class ArrayBoardCandidateGenerator(
 
             for r in range(row_start, row_end):
                 for c in range(col_start, col_end):
-
                     if board[r, c] == 0:
                         candidates.add((r, c))
 
-        return sorted(candidates)
+        yield sorted(candidates)

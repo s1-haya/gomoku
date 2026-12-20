@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 from srcs.constants import GRID_SIZE
 from srcs.game.bit_wise.constants import BOARD_MASK
 from srcs.game.bit_wise.state import BitBoardGameState
@@ -16,8 +18,8 @@ class BitBoardCandidateGenerator(CandidateGenerator[BitBoardGameState]):
     def generate(
         self,
         state: BitBoardGameState,
-    ) -> list[tuple[int, int]]:
-        """Generate empty positions near existing stones."""
+    ) -> Iterator[list[tuple[int, int]]]:
+        """Yield empty positions near existing stones as a single stage."""
 
         horizontal = state.board.horizontal
         radius = self._radius
@@ -31,10 +33,11 @@ class BitBoardCandidateGenerator(CandidateGenerator[BitBoardGameState]):
             )
         )
 
-        # Return the center for an empty board.
+        # Yield the center for an empty board.
         if not any(occupied):
             center = GRID_SIZE // 2
-            return [(center, center)]
+            yield [(center, center)]
+            return
 
         # Expand occupied positions horizontally.
         expanded = []
@@ -71,4 +74,4 @@ class BitBoardCandidateGenerator(CandidateGenerator[BitBoardGameState]):
 
                 matches &= matches - 1
 
-        return candidates
+        yield candidates
