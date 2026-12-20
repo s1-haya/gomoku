@@ -14,6 +14,7 @@ class BitBoardGameState:
     last_move: tuple[int, int] | None = None
     pending_winner: int | None = None
     winner: int | None = None
+    stone_counts: tuple[int, int] = (0, 0)
 
     @classmethod
     def initial(cls) -> "BitBoardGameState":

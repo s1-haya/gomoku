@@ -94,11 +94,16 @@ class BitBoardGameRule(GameRule[BitBoardGameState]):
         board, captured_positions = result
         captured_count = len(captured_positions)
         black_captured, white_captured = state.captures
+        black_count, white_count = state.stone_counts
 
         if stone == BLACK:
             black_captured += captured_count
+            black_count += 1
+            white_count -= captured_count
         else:
             white_captured += captured_count
+            white_count += 1
+            black_count -= captured_count
 
         next_state = replace(
             state,
@@ -106,6 +111,7 @@ class BitBoardGameRule(GameRule[BitBoardGameState]):
             captures=(black_captured, white_captured),
             current_turn=-stone,
             last_move=move,
+            stone_counts=(black_count, white_count)
         )
 
         return self._resolve_game_state(next_state, stone), captured_positions
