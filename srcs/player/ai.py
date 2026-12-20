@@ -18,6 +18,9 @@ from srcs.constants import (
     WHITE,
     EMPTY_CELL,
 )
+from srcs.candidate_analyzer import CandidateAnalyzer
+from time import perf_counter
+
 
 
 class AIPlayer(Player[GameStateT]):
@@ -59,6 +62,8 @@ class AIPlayer(Player[GameStateT]):
         self._stone = stone
         self._depth = depth
         self._debugger = SearchDebugger() if debug else None
+        self._candidate_analyzer = CandidateAnalyzer()
+        self._candidate_limit = 15
 
     def get_move(self, game_state: GameStateT) -> tuple[int, int]:
         """Select the highest-scoring legal move using Minimax.
@@ -91,26 +96,24 @@ class AIPlayer(Player[GameStateT]):
 
         try:
             self._evaluator.initialize(game_state)
+            self._candidate_analyzer.reset()
 
-            candidates = self._candidate_generator.generate(
-                game_state
-            )
-
-            candidates = self._order_candidates(
-                game_state, candidates, self._stone
-            )
-
+            candidates, stats = self._prepare_candidates(game_state, self._stone)
+            
             best_move = None
             best_score = -inf
             alpha = -inf
             beta = inf
 
             for move in candidates:
+                stats.attempted += 1
+
                 result = self._rules.try_apply_move(
                     game_state, move, self._stone
                 )
 
                 if result is None:
+                    stats.illegal += 1
                     continue
 
                 next_state, captured_positions = result
@@ -120,6 +123,7 @@ class AIPlayer(Player[GameStateT]):
                     move,
                     captured_positions,
                 )
+                stats.explored += 1
 
                 try:
                     score = self._minimax(
@@ -150,6 +154,7 @@ class AIPlayer(Player[GameStateT]):
             return best_move
 
         finally:
+            self._candidate_analyzer.print_stats()
             if self._debugger is not None:
                 self._debugger.finish()
                 self._debugger.print_stats()
@@ -290,23 +295,25 @@ class AIPlayer(Player[GameStateT]):
 
         stone = self._stone if maximizing else -self._stone
 
-        candidates = self._candidate_generator.generate(
-            game_state
-        )
-
-        candidates = self._order_candidates(
-            game_state, candidates, stone
-        )
+        candidates, stats = self._prepare_candidates(game_state, stone)
 
         has_legal_move = False
         best_score = -inf if maximizing else inf
+        explored_count = 0
 
-        for move in candidates:
+        for index, move in enumerate(candidates):
+            if self._candidate_limit is not None and explored_count >= self._candidate_limit:
+                stats.limited += len(candidates) - index
+                break
+
+            stats.attempted += 1
+
             result = self._rules.try_apply_move(
                 game_state, move, stone
             )
 
             if result is None:
+                stats.illegal += 1
                 continue
 
             next_state, captured_positions = result
@@ -318,6 +325,9 @@ class AIPlayer(Player[GameStateT]):
                 move,
                 captured_positions,
             )
+
+            explored_count += 1
+            stats.explored += 1
 
             try:
                 score = self._minimax(
@@ -340,6 +350,7 @@ class AIPlayer(Player[GameStateT]):
                 beta = min(beta, best_score)
 
             if alpha >= beta:
+                stats.pruned += len(candidates) - index - 1
                 if self._debugger is not None:
                     self._debugger.record_pruning()
                 break
@@ -348,3 +359,26 @@ class AIPlayer(Player[GameStateT]):
             return self._evaluate(game_state)
 
         return best_score
+
+    def _prepare_candidates(self, game_state, stone):
+        start = perf_counter()
+
+        candidates = self._candidate_generator.generate(
+            game_state
+        )
+
+        generated_at = perf_counter()
+
+        candidates = self._order_candidates(
+            game_state, candidates, stone
+        )
+
+        ordered_at = perf_counter()
+
+        stats = self._candidate_analyzer.record_generation(
+            count=len(candidates),
+            generation_time=generated_at - start,
+            ordering_time=ordered_at - generated_at,
+        )
+
+        return candidates, stats
