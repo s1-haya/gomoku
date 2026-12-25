@@ -9,8 +9,11 @@ from srcs.constants import BLACK, WHITE, GRID_SIZE
 from srcs.game.bit_wise.constants import LINE_LENGTHS
 from srcs.game.bit_wise.state import BitBoardGameState
 from srcs.game.bit_wise.generator import BitBoardCandidateGenerator
+from numba import njit
+import numpy as np
 
 
+@njit(cache=True, inline="always")
 def _to_position(direction: int, line: int, bit: int) -> tuple[int, int]:
     if direction == 0:
         return line, bit
@@ -37,6 +40,72 @@ COLUMN_MASKS = tuple(
     1 << col for col in range(GRID_SIZE)
 )
 
+FLAT_LINE_LENGTHS = np.array(
+    [
+        length
+        for direction in LINE_LENGTHS
+        for length in direction
+    ],
+    dtype=np.int64,
+)
+
+
+@njit(cache=True)
+def _generate_batch(
+    own_lines,
+    opponent_lines,
+    detector,
+    min_own: int,
+    min_length: int,
+    min_opponent: int,
+):
+    rows = np.zeros(GRID_SIZE, dtype=np.int64)
+    index = 0
+
+    for direction in range(4):
+        line_count = (
+            GRID_SIZE if direction < 2
+            else 2 * GRID_SIZE - 1
+        )
+
+        for line in range(line_count):
+            length = FLAT_LINE_LENGTHS[index]
+            own = own_lines[index]
+            opponent = opponent_lines[index]
+            index += 1
+
+            if length < min_length:
+                continue
+
+            if not _has_min_stones(own, min_own):
+                continue
+
+            if min_opponent and not _has_min_stones(
+                opponent, min_opponent
+            ):
+                continue
+
+            mask = detector(own, opponent, length)
+
+            if not mask:
+                continue
+
+            # Merge candidate masks.
+            if direction == 0:
+                rows[line] |= mask
+                continue
+
+            for bit in range(length):
+                if mask & (1 << bit):
+                    row, col = _to_position(
+                        direction, line, bit
+                    )
+                    rows[row] |= 1 << col
+
+    return rows
+
+
+@njit(cache=True, inline="always")
 def _detect_five_candidates(own: int, opponent: int, length: int) -> int:
     """Complete a five-cell window containing four own stones."""
     empty = LINE_MASKS[length] & ~(own | opponent)
@@ -51,6 +120,7 @@ def _detect_five_candidates(own: int, opponent: int, length: int) -> int:
     )
 
 
+@njit(cache=True, inline="always")
 def _detect_free_four_candidates(own: int, opponent: int, length: int) -> int:
     """Create .XXXX. with the new stone inside the four."""
     empty = LINE_MASKS[length] & ~(own | opponent)
@@ -64,6 +134,7 @@ def _detect_free_four_candidates(own: int, opponent: int, length: int) -> int:
     )
 
 
+@njit(cache=True, inline="always")
 def _detect_four_candidates(own: int, opponent: int, length: int) -> int:
     """Create a five-cell threat with four stones and one empty winning cell.
 
@@ -108,6 +179,7 @@ def _detect_four_candidates(own: int, opponent: int, length: int) -> int:
     return candidates & empty
 
 
+@njit(cache=True, inline="always")
 def _detect_free_three_candidates(
     own: int,
     opponent: int,
@@ -141,6 +213,8 @@ def _detect_free_three_candidates(
 
     return candidates & empty
 
+
+@njit(cache=True, inline="always")
 def _detect_capture_candidates(own: int, opponent: int, length: int) -> int:
     """Complete .OOX or XOO. (X = own, O = opponent)."""
     empty = LINE_MASKS[length] & ~(own | opponent)
@@ -155,10 +229,49 @@ def _extract_candidate_indices(candidates: int) -> Iterator[int]:
         candidates ^= lowest
 
 
+@njit(cache=True, inline="always")
+def _has_min_stones(bits: int, minimum: int) -> bool:
+    """Check whether the mask contains at least minimum set bits."""
+    for _ in range(minimum):
+        if not bits:
+            return False
+        bits &= bits - 1
+
+    return True
+
+
 class TacticalCandidateGenerator(
     BitBoardCandidateGenerator
 ):
     """Generate tactical candidates in lazy stages."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.warm_up()
+
+    @staticmethod
+    def warm_up() -> None:
+        """Compile all tactical batch specializations."""
+        own_lines = (0,) * len(FLAT_LINE_LENGTHS)
+        opponent_lines = (0,) * len(FLAT_LINE_LENGTHS)
+
+        configurations = (
+            (_detect_five_candidates, 4, 5, 0),
+            (_detect_free_four_candidates, 3, 6, 0),
+            (_detect_four_candidates, 3, 5, 0),
+            (_detect_capture_candidates, 1, 4, 2),
+            (_detect_free_three_candidates, 2, 6, 0),
+        )
+
+        for detector, min_own, min_length, min_opponent in configurations:
+            _generate_batch(
+                own_lines,
+                opponent_lines,
+                detector,
+                min_own,
+                min_length,
+                min_opponent,
+            )
 
     def generate(
         self,
@@ -224,39 +337,55 @@ class TacticalCandidateGenerator(
     ) -> list[tuple[int, int]]:
         if stone not in (BLACK, WHITE):
             raise ValueError("Invalid stone color")
+
         black_count, white_count = state.stone_counts
-        own_count, opponent_count = (black_count, white_count) if stone == BLACK else (white_count, black_count)
+        own_count, opponent_count = (
+            (black_count, white_count)
+            if stone == BLACK
+            else (white_count, black_count)
+        )
+
         if own_count < min_own or opponent_count < min_opponent:
             return []
 
         board = state.board
-        directions = (board.horizontal, board.vertical, board.diagonal, board.anti_diagonal)
-        rows = [0] * GRID_SIZE
-        for direction, bits in enumerate(directions):
-            own_lines, opponent_lines = (bits.black, bits.white) if stone == BLACK else (bits.white, bits.black)
-            for line, length in enumerate(LINE_LENGTHS[direction]):
-                if length < min_length:
-                    continue
-                own, opponent = int(own_lines[line]), int(opponent_lines[line])
-                if own.bit_count() < min_own or (min_opponent and opponent.bit_count() < min_opponent):
-                    continue
-                mask = detector(own, opponent, length)
-                if not mask:
-                    continue
+        directions = (
+            board.horizontal,
+            board.vertical,
+            board.diagonal,
+            board.anti_diagonal,
+        )
 
-                if direction == 0:
-                    rows[line] |= mask
+        # 1. Flatten directional bitboards.
+        black_lines = tuple(
+            mask
+            for bits in directions
+            for mask in bits.black
+        )
 
-                elif direction == 1:
-                    col_mask = COLUMN_MASKS[line]
+        white_lines = tuple(
+            mask
+            for bits in directions
+            for mask in bits.white
+        )
 
-                    for bit in _extract_candidate_indices(mask):
-                        rows[bit] |= col_mask
+        own_lines, opponent_lines = (
+            (black_lines, white_lines)
+            if stone == BLACK
+            else (white_lines, black_lines)
+        )
 
-                else:
-                    positions = POSITION_LOOKUP[direction][line]
+        rows = _generate_batch(
+            own_lines,
+            opponent_lines,
+            detector,
+            min_own,
+            min_length,
+            min_opponent,
+        )
 
-                    for bit in _extract_candidate_indices(mask):
-                        row, col = positions[bit]
-                        rows[row] |= COLUMN_MASKS[col]
-        return [(row, col) for row, mask in enumerate(rows) for col in _extract_candidate_indices(mask)]
+        return [
+            (row, col)
+            for row, mask in enumerate(rows)
+            for col in _extract_candidate_indices(int(mask))
+        ]
