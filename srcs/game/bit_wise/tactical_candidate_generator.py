@@ -356,17 +356,18 @@ class TacticalCandidateGenerator(
             board.anti_diagonal,
         )
 
-        # 1. Flatten directional bitboards.
-        black_lines = tuple(
-            mask
-            for bits in directions
-            for mask in bits.black
+        black_lines = (
+            board.horizontal.black
+            + board.vertical.black
+            + board.diagonal.black
+            + board.anti_diagonal.black
         )
 
-        white_lines = tuple(
-            mask
-            for bits in directions
-            for mask in bits.white
+        white_lines = (
+            board.horizontal.white
+            + board.vertical.white
+            + board.diagonal.white
+            + board.anti_diagonal.white
         )
 
         own_lines, opponent_lines = (
